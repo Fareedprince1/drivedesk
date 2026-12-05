@@ -565,6 +565,15 @@ export const CandidateDetail: React.FC = () => {
                 <span className="text-slate-500">Address</span>
                 <span className="text-right max-w-xs">{candidate.address || '-'}</span>
               </div>
+              <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-slate-500">Lead Source &amp; Campaign</span>
+                <span className="text-right font-semibold">
+                  {candidate.source || selectedEnrollment?.source || 'Unknown'}
+                  {(candidate.campaign || selectedEnrollment?.campaign)
+                    ? ` (${candidate.campaign || selectedEnrollment?.campaign})`
+                    : ''}
+                </span>
+              </div>
               <div className="flex justify-between py-1.5">
                 <span className="text-slate-500">Candidate Status</span>
                 <select
@@ -603,18 +612,91 @@ export const CandidateDetail: React.FC = () => {
                   <span className="text-slate-500">Total Classes Booked</span>
                   <span className="font-mono">{selectedEnrollment.total_classes}</span>
                 </div>
+                {selectedEnrollment.offer_title && (
+                  <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-teal-800 dark:text-teal-200">
+                        Offer Agreement: {selectedEnrollment.offer_title}
+                      </span>
+                      <Badge variant="teal" size="sm">Frozen Snapshot</Badge>
+                    </div>
+                    {selectedEnrollment.offer_terms_snapshot && (
+                      <p className="text-[11px] text-teal-700 dark:text-teal-300">
+                        {selectedEnrollment.offer_terms_snapshot}
+                      </p>
+                    )}
+                    {selectedEnrollment.offer_eligibility_snapshot && (
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        Eligibility: {selectedEnrollment.offer_eligibility_snapshot}
+                      </p>
+                    )}
+                    {selectedEnrollment.payment_plan === 'two_installments' && (
+                      <div className="pt-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                        50% / 50% Split Plan: First 50% ({formatINR(Math.round((stats?.net_fee || 0) / 2))}) at start • Remaining 50% due before 2nd half of classes.
+                      </div>
+                    )}
+                    {selectedEnrollment.schedule_change_allowed && (
+                      <div className="pt-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        One-Time Schedule Change (24h notice):{' '}
+                        {selectedEnrollment.schedule_change_used
+                          ? `Used (${selectedEnrollment.schedule_change_used_at ? formatDate(selectedEnrollment.schedule_change_used_at.split('T')[0]) : 'Recorded'})`
+                          : '1 Benefit Remaining'}
+                      </div>
+                    )}
+                    {selectedEnrollment.everyday_route_allowed && (
+                      <div className="pt-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        Everyday Route Benefit: Active (same lesson duration &amp; class count)
+                      </div>
+                    )}
+                    {selectedEnrollment.offer_benefit_type === 'fixed_discount' &&
+                      !selectedEnrollment.linked_enrollment_id && (
+                        <div className="pt-1.5 flex items-center gap-2">
+                          <select
+                            defaultValue=""
+                            onChange={(e) => {
+                              if (!e.target.value) return;
+                              try {
+                                db.linkFriendEnrollments(selectedEnrollment.id, e.target.value, role);
+                                loadData();
+                              } catch (err) {
+                                alert(err instanceof Error ? err.message : 'Unable to link enrolments');
+                              }
+                            }}
+                            className="flex-1 px-2.5 py-1 text-[11px] rounded-lg border border-teal-300 bg-white dark:bg-slate-800"
+                          >
+                            <option value="">Pair with friend/family enrolment to unlock discount...</option>
+                            {db
+                              .getCandidatesWithStats()
+                              .filter(
+                                (c) =>
+                                  c.id !== candidate.id &&
+                                  c.active_enrollment &&
+                                  !c.active_enrollment.linked_enrollment_id
+                              )
+                              .map((c) => (
+                                <option key={c.id} value={c.active_enrollment!.id}>
+                                  {c.full_name} ({c.candidate_code})
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      )}
+                  </div>
+                )}
                 {isAdmin && (
                   <>
                     <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-500">Base Fee</span>
-                      <span className="font-mono">{formatINR(selectedEnrollment.total_fee)}</span>
+                      <span className="text-slate-500">Original Package Fee</span>
+                      <span className="font-mono">
+                        {formatINR(selectedEnrollment.original_fee ?? selectedEnrollment.total_fee)}
+                      </span>
                     </div>
                     <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-500">Discount Concession</span>
+                      <span className="text-slate-500">Discount Applied</span>
                       <span className="font-mono text-emerald-600">-{formatINR(selectedEnrollment.discount_amount)}</span>
                     </div>
                     <div className="flex justify-between py-1.5 font-bold">
-                      <span className="text-slate-900 dark:text-white">Net Course Fee</span>
+                      <span className="text-slate-900 dark:text-white">Agreed Course Fee</span>
                       <span className="font-mono text-teal-600">{formatINR(stats?.net_fee || 0)}</span>
                     </div>
                   </>
@@ -689,8 +771,18 @@ export const CandidateDetail: React.FC = () => {
                             {app.status}
                           </Badge>
                         </td>
-                        <td className="py-2.5 px-4 text-slate-500">
-                          {app.remarks || '-'}
+                        <td className="py-2.5 px-4 text-slate-500 space-y-1">
+                          <div>{app.remarks || '-'}</div>
+                          {app.schedule_change_benefit_used && (
+                            <span className="inline-block px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">
+                              Used One-Time Schedule Change
+                            </span>
+                          )}
+                          {app.custom_route_requested && (
+                            <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                              Route: {app.custom_route_requested} ({app.custom_route_approval_status || 'pending'})
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );

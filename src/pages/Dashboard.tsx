@@ -21,7 +21,9 @@ import {
   DollarSign,
   AlertTriangle,
   FileText,
+  RefreshCw,
 } from 'lucide-react';
+import type { RenewalCase } from '../types';
 import { db } from '../lib/storage';
 import { formatINR, formatDate, formatTime12, formatPhone, getWhatsAppUrl, getTodayIST } from '../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../components/common/Badge';
@@ -31,6 +33,13 @@ export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { isAdmin, role } = useAuth();
   const [refreshKey, setRefreshKey] = useState(0);
+  const [renewalTab, setRenewalTab] = useState<'due' | 'unknown'>('due');
+  const [completingCase, setCompletingCase] = useState<RenewalCase | null>(null);
+  const [completionDateInput, setCompletionDateInput] = useState(() => getTodayIST());
+  const [newExpiryInput, setNewExpiryInput] = useState('');
+  const [completionLicenceInput, setCompletionLicenceInput] = useState('');
+  const [completionNotesInput, setCompletionNotesInput] = useState('');
+  const [completionError, setCompletionError] = useState('');
 
   React.useEffect(() => {
     const handleSync = () => setRefreshKey((k) => k + 1);
@@ -52,6 +61,43 @@ export const Dashboard: React.FC = () => {
   const rtoList = db.getRTORecords();
   const notes = db.getCandidateNotes();
   const settings = db.getSettings();
+  const dueRenewals = isAdmin ? db.getDueRenewalCases() : [];
+  const unknownRenewals = isAdmin ? db.getUnknownExpiryRenewalCases() : [];
+
+  const handleOpenCompleteRenewal = (rc: RenewalCase) => {
+    setCompletingCase(rc);
+    setCompletionDateInput(getTodayIST());
+    const baseYear = new Date().getFullYear() + 5;
+    setNewExpiryInput(`${baseYear}-${getTodayIST().slice(5)}`);
+    setCompletionLicenceInput(rc.licence_number || '');
+    setCompletionNotesInput('');
+    setCompletionError('');
+  };
+
+  const handleConfirmCompleteRenewal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!completingCase) return;
+    if (!completionDateInput || !newExpiryInput) {
+      setCompletionError('Please enter both completion date and new expiry date.');
+      return;
+    }
+    try {
+      db.completeRenewalCase(
+        completingCase.id,
+        {
+          completionDate: completionDateInput,
+          newExpiryDate: newExpiryInput,
+          licenceNumber: completionLicenceInput.trim() || undefined,
+          notes: completionNotesInput.trim() || undefined,
+        },
+        role
+      );
+      setCompletingCase(null);
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      setCompletionError(err instanceof Error ? err.message : 'Unable to complete renewal.');
+    }
+  };
 
   // 12 Top Statistics
   const totalCandidates = candidates.length;
@@ -475,6 +521,162 @@ export const Dashboard: React.FC = () => {
             </div>
           </div>
 
+          {/* Admin-only Renewals Due Panel */}
+          {isAdmin && (
+            <div
+              id="renewals-due"
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <RefreshCw className="w-4 h-4 text-teal-600" />
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      Renewals Due
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    30-day expiry reminders &amp; unknown expiry follow-ups
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/renewals')}
+                  className="text-xs font-bold text-teal-600 hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  Open Desk <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setRenewalTab('due')}
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg transition cursor-pointer ${
+                    renewalTab === 'due'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Due / Overdue ({dueRenewals.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenewalTab('unknown')}
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg transition cursor-pointer ${
+                    renewalTab === 'unknown'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Unknown Date ({unknownRenewals.length})
+                </button>
+              </div>
+
+              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
+                {renewalTab === 'due' ? (
+                  dueRenewals.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400">
+                      No licence renewals due within the next 30 days.
+                    </div>
+                  ) : (
+                    dueRenewals.map((rc) => (
+                      <div
+                        key={rc.id}
+                        className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                              {rc.full_name}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {formatPhone(rc.phone)} • Exp: {rc.licence_expiry_date ? formatDate(rc.licence_expiry_date) : '—'}
+                            </div>
+                          </div>
+                          <Badge variant={rc.isOverdue ? 'red' : 'yellow'} size="sm">
+                            {rc.isOverdue
+                              ? `${Math.abs(rc.daysRemaining)}d overdue`
+                              : rc.daysRemaining === 0
+                                ? 'Due today'
+                                : `${rc.daysRemaining}d left`}
+                          </Badge>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <Badge variant="grey" size="sm">
+                            {rc.follow_up_status.replace('_', ' ')}
+                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            <a
+                              href={getWhatsAppUrl(
+                                rc.phone,
+                                `Hi ${rc.full_name}, your driving licence expiry is ${rc.licence_expiry_date || 'upcoming'}. Reply to schedule your renewal with Gym Driving School.`
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                            >
+                              WhatsApp
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCompleteRenewal(rc)}
+                              className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-teal-600 text-white hover:bg-teal-700 transition cursor-pointer"
+                            >
+                              Mark Complete
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )
+                ) : unknownRenewals.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    No renewal cases with unknown expiry dates.
+                  </div>
+                ) : (
+                  unknownRenewals.map((rc) => (
+                    <div
+                      key={rc.id}
+                      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {rc.full_name}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {formatPhone(rc.phone)} • Expiry date unknown
+                          </div>
+                        </div>
+                        <Badge variant="blue" size="sm">
+                          {rc.follow_up_status.replace('_', ' ')}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/renewals?caseId=${rc.id}`)}
+                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 cursor-pointer"
+                        >
+                          Update Expiry / View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenCompleteRenewal(rc)}
+                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-teal-600 text-white hover:bg-teal-700 cursor-pointer"
+                        >
+                          Mark Complete
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Current Month Net Finances & 6-Month Bar Chart (Admin Only) */}
           {isAdmin && (
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs">
@@ -539,6 +741,100 @@ export const Dashboard: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Inline Mark Renewal Complete Modal (Admin Only) */}
+      {completingCase && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <form
+            onSubmit={handleConfirmCompleteRenewal}
+            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4"
+          >
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Complete Licence Renewal
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {completingCase.full_name} • Saving the new expiry date preserves renewal history and schedules the next 30-day reminder.
+              </p>
+            </div>
+
+            {completionError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-medium">
+                {completionError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Completion Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={completionDateInput}
+                  onChange={(e) => setCompletionDateInput(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  New Licence Expiry Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={newExpiryInput}
+                  onChange={(e) => setNewExpiryInput(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Licence Number (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="DL-1420110012345"
+                value={completionLicenceInput}
+                onChange={(e) => setCompletionLicenceInput(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Completion Notes
+              </label>
+              <textarea
+                rows={2}
+                placeholder="RTO receipt / renewal notes..."
+                value={completionNotesInput}
+                onChange={(e) => setCompletionNotesInput(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCompletingCase(null)}
+                className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-teal-600 hover:bg-teal-700 text-white shadow-xs cursor-pointer"
+              >
+                Save &amp; Schedule Next Reminder
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

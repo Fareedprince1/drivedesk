@@ -16,6 +16,7 @@ import {
   LogOut,
   Globe,
   MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -37,6 +38,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
     { to: '/instructors', label: 'Instructors', icon: GraduationCap },
     { to: '/vehicles', label: 'Vehicles', icon: Car },
     { to: '/driving-tests', label: 'Driving Tests / RTO', icon: FileCheck2 },
+    { to: '/renewals', label: 'Licence Renewals', icon: RefreshCw },
     ...(isAdmin
       ? [
           { to: '/payments', label: 'Payments (Admin)', icon: CreditCard },

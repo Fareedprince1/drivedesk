@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   Moon,
@@ -9,8 +10,12 @@ import {
   LogOut,
   Copy,
   Check,
+  Bell,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { db } from '../../lib/storage';
+import { formatDate } from '../../lib/formatters';
 
 interface HeaderProps {
   onToggleMobileMenu?: () => void;
@@ -19,11 +24,29 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch }) => {
   const { user, isAdmin, logout } = useAuth();
+  const navigate = useNavigate();
   const [copiedAdminEmail, setCopiedAdminEmail] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [isDark, setIsDark] = useState(() => {
     return localStorage.getItem('theme') === 'dark' || 
       (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
   });
+
+  useEffect(() => {
+    const refresh = () => setRefreshTick((t) => t + 1);
+    window.addEventListener('storage', refresh);
+    window.addEventListener('drivedesk_sync_complete', refresh);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('drivedesk_sync_complete', refresh);
+    };
+  }, []);
+
+  void refreshTick;
+  const dueRenewals = isAdmin ? db.getDueRenewalCases() : [];
+  const unknownRenewals = isAdmin ? db.getUnknownExpiryRenewalCases() : [];
+  const totalNotifications = dueRenewals.length + unknownRenewals.length;
 
   useEffect(() => {
     if (isDark) {
@@ -117,6 +140,121 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch
               </div>
             )}
           </div>
+
+          {/* In-Portal Renewal Notifications (Admin Only) */}
+          {isAdmin && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                aria-label="Renewal notifications"
+                className="relative p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              >
+                <Bell className="w-4 h-4" />
+                {totalNotifications > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">
+                    {totalNotifications > 99 ? '99+' : totalNotifications}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setNotifOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-40 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <RefreshCw className="w-4 h-4 text-teal-600" />
+                        <span className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
+                          Licence Renewal Alerts
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          navigate('/renewals');
+                        }}
+                        className="text-[11px] font-bold text-teal-600 hover:underline cursor-pointer"
+                      >
+                        View All
+                      </button>
+                    </div>
+
+                    <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                      {dueRenewals.length === 0 && unknownRenewals.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-slate-400">
+                          No licence renewals due within 30 days or needing date follow-up.
+                        </div>
+                      ) : (
+                        <>
+                          {dueRenewals.map((rc) => (
+                            <button
+                              key={rc.id}
+                              type="button"
+                              onClick={() => {
+                                setNotifOpen(false);
+                                navigate(`/renewals?caseId=${rc.id}`);
+                              }}
+                              className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-start justify-between gap-3 cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {rc.full_name}
+                                </div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">
+                                  Expiry: {rc.licence_expiry_date ? formatDate(rc.licence_expiry_date) : '—'} • {rc.follow_up_status.replace('_', ' ')}
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                  rc.isOverdue
+                                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                }`}
+                              >
+                                {rc.isOverdue
+                                  ? `${Math.abs(rc.daysRemaining)}d overdue`
+                                  : rc.daysRemaining === 0
+                                    ? 'Due today'
+                                    : `${rc.daysRemaining}d left`}
+                              </span>
+                            </button>
+                          ))}
+                          {unknownRenewals.map((rc) => (
+                            <button
+                              key={rc.id}
+                              type="button"
+                              onClick={() => {
+                                setNotifOpen(false);
+                                navigate(`/renewals?caseId=${rc.id}`);
+                              }}
+                              className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-start justify-between gap-3 cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {rc.full_name}
+                                </div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">
+                                  Expiry date unknown • Follow-up needed
+                                </div>
+                              </div>
+                              <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                                Unknown Date
+                              </span>
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Dark Mode Toggle */}
           <button

@@ -18,10 +18,11 @@ import {
   ExternalLink,
   Eye,
   Sparkles,
+  Tag,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
-import type { Package, SchoolSettings, ActivityLogItem, LandingPageConfig } from '../../types';
-import { DEFAULT_LANDING_CONFIG } from '../../data/landingData';
+import type { Package, SchoolSettings, ActivityLogItem, LandingPageConfig, LandingOfferConfig } from '../../types';
+import { DEFAULT_LANDING_CONFIG, DEFAULT_OFFERS } from '../../data/landingData';
 import { formatINR, formatDateTime, getTodayIST } from '../../lib/formatters';
 import { Modal } from '../../components/common/Modal';
 import { Badge } from '../../components/common/Badge';
@@ -36,6 +37,8 @@ export const SettingsPage: React.FC = () => {
   const [settings, setSettings] = useState<SchoolSettings>(() => db.getSettings());
   const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>(() => db.getActivityLogs());
   const [landingConfig, setLandingConfig] = useState<LandingPageConfig>(() => db.getLandingConfig());
+  const [offers, setOffers] = useState<LandingOfferConfig[]>(() => db.getOffers());
+  const [offerError, setOfferError] = useState('');
 
   // Package Modal State
   const [isPkgModalOpen, setIsPkgModalOpen] = useState(false);
@@ -61,6 +64,7 @@ export const SettingsPage: React.FC = () => {
       setSettings(db.getSettings());
       setActivityLogs(db.getActivityLogs());
       setLandingConfig(db.getLandingConfig());
+      setOffers(db.getOffers());
     };
     window.addEventListener('storage', handleSync);
     window.addEventListener('drivedesk_sync_complete', handleSync);
@@ -179,10 +183,13 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleResetLandingToDefault = () => {
-    if (window.confirm('Reset all landing page sections, copy, and contact info to default?')) {
+    if (window.confirm('Reset all landing page sections, copy, offers, and contact info to default?')) {
       setLandingConfig(DEFAULT_LANDING_CONFIG);
       db.saveLandingConfig(DEFAULT_LANDING_CONFIG);
-      setSaveMessage('Landing page reset to clean default config.');
+      db.saveOffers(DEFAULT_OFFERS, role);
+      setOffers(db.getOffers());
+      setOfferError('');
+      setSaveMessage('Landing page and offers reset to clean default config.');
       setTimeout(() => setSaveMessage(''), 3000);
     }
   };
@@ -194,7 +201,9 @@ export const SettingsPage: React.FC = () => {
     setPackages(db.getPackages());
     setSettings(db.getSettings());
     setActivityLogs(db.getActivityLogs());
-    setSaveMessage('All operational data cleared! Clean slate ready for Gym Driving School.');
+    setLandingConfig(db.getLandingConfig());
+    setOffers(db.getOffers());
+    setSaveMessage('Operational records cleared while preserving packages, offers & settings.');
     setTimeout(() => setSaveMessage(''), 4000);
   };
 
@@ -204,6 +213,7 @@ export const SettingsPage: React.FC = () => {
     setSettings(db.getSettings());
     setActivityLogs(db.getActivityLogs());
     setLandingConfig(db.getLandingConfig());
+    setOffers(db.getOffers());
     setSaveMessage('Rich realistic demo records loaded for submission & preview.');
     setTimeout(() => setSaveMessage(''), 4000);
   };
@@ -237,6 +247,8 @@ export const SettingsPage: React.FC = () => {
                 payments: db.getPayments(),
                 expenses: db.getExpenses(),
                 rto: db.getRTORecords(),
+                renewalCases: db.getRenewalCases(),
+                offers: db.getOffers(),
                 activityLog: db.getActivityLogs(),
               };
               exportToJSON(`GemDrivingSchool_Full_Backup_${todayStr}.json`, backup);
@@ -755,6 +767,8 @@ export const SettingsPage: React.FC = () => {
               {[
                 { key: 'hero' as const, label: 'Hero Banner', desc: 'Main headline, badge & call-to-action' },
                 { key: 'courses' as const, label: 'Course Packages', desc: 'Two-Wheeler, Car & Licence cards' },
+                { key: 'offers' as const, label: 'Special Offers CMS', desc: 'Published offers & birthday discount cards' },
+                { key: 'renewal' as const, label: 'Licence Renewal', desc: 'Licence renewal assistance banner & link' },
                 { key: 'whyUs' as const, label: 'Why Choose Us', desc: '6 key academy benefits & badges' },
                 { key: 'howItWorks' as const, label: 'How It Works', desc: '4 sequential steps for learners' },
                 { key: 'trafficRules' as const, label: 'Traffic Rules', desc: 'Interactive road signs library' },
@@ -1056,6 +1070,280 @@ export const SettingsPage: React.FC = () => {
               </span>
             </div>
           </form>
+
+          {/* 4. Offers & Promotions CMS */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-teal-600" />
+                  <span>4. Special Offers &amp; Promotions CMS</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Only <strong>Published</strong> offers are visible on the public landing page and valid in campaign links. Draft offers stay private and existing student agreements retain their snapshot terms.
+                </p>
+              </div>
+              <Badge variant="teal" size="sm">
+                {offers.filter((o) => o.status === 'published').length} Published / {offers.length} Total
+              </Badge>
+            </div>
+
+            {offerError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+                <span>{offerError}</span>
+                <button
+                  type="button"
+                  onClick={() => setOfferError('')}
+                  className="text-rose-500 hover:underline text-[11px] font-bold"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {offers.map((offer) => {
+                const isPublished = offer.status === 'published';
+                const updateLocalOfferField = (patch: Partial<LandingOfferConfig>) => {
+                  setOffers((prev) =>
+                    prev.map((item) => (item.id === offer.id ? { ...item, ...patch } : item))
+                  );
+                };
+                const handleSaveSingleOffer = (targetStatus?: 'draft' | 'published') => {
+                  setOfferError('');
+                  try {
+                    const saved = db.updateOffer(
+                      offer.id,
+                      {
+                        ...offer,
+                        status: targetStatus ?? offer.status,
+                      },
+                      role
+                    );
+                    setOffers(db.getOffers());
+                    setLandingConfig(db.getLandingConfig());
+                    setSaveMessage(
+                      `Offer "${saved.title}" saved (${saved.status === 'published' ? 'Published live' : 'Saved as Draft'}).`
+                    );
+                    setTimeout(() => setSaveMessage(''), 3000);
+                  } catch (err) {
+                    setOfferError(err instanceof Error ? err.message : 'Unable to save offer.');
+                  }
+                };
+                const toggleOfferPkg = (pkgId: string) => {
+                  const current = offer.applicable_package_ids || [];
+                  const next = current.includes(pkgId)
+                    ? current.filter((id) => id !== pkgId)
+                    : [...current, pkgId];
+                  updateLocalOfferField({ applicable_package_ids: next });
+                };
+
+                return (
+                  <div
+                    key={offer.id}
+                    className={`p-4 sm:p-5 rounded-2xl border space-y-4 transition ${
+                      isPublished
+                        ? 'border-teal-200 dark:border-teal-800/80 bg-teal-50/20 dark:bg-teal-950/10'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="font-bold text-sm text-slate-900 dark:text-white">
+                          {offer.title}
+                        </span>
+                        <Badge variant={isPublished ? 'green' : 'grey'} size="sm">
+                          {isPublished ? 'Published (Public)' : 'Draft (Private)'}
+                        </Badge>
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                          ?offer={offer.slug}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSaveSingleOffer(isPublished ? 'draft' : 'published')}
+                          className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition cursor-pointer ${
+                            isPublished
+                              ? 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              : 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700'
+                          }`}
+                        >
+                          {isPublished ? 'Move to Draft' : 'Publish Live'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveSingleOffer()}
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white cursor-pointer"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>Save Offer</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Offer Title
+                        </label>
+                        <input
+                          type="text"
+                          value={offer.title}
+                          onChange={(e) => updateLocalOfferField({ title: e.target.value })}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Badge Label
+                        </label>
+                        <input
+                          type="text"
+                          value={offer.badge}
+                          onChange={(e) => updateLocalOfferField({ badge: e.target.value })}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                        />
+                      </div>
+
+                      {offer.benefit_type === 'percentage_discount' && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                            Discount Percentage (%)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={offer.discount_percent ?? 0}
+                            onChange={(e) =>
+                              updateLocalOfferField({ discount_percent: Number(e.target.value) })
+                            }
+                            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                          />
+                        </div>
+                      )}
+
+                      {offer.benefit_type === 'fixed_discount' && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                            Fixed Discount per Learner (₹) *Required to publish
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={50}
+                            value={offer.discount_amount ?? 0}
+                            onChange={(e) =>
+                              updateLocalOfferField({ discount_amount: Number(e.target.value) })
+                            }
+                            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                          />
+                        </div>
+                      )}
+
+                      {(offer.benefit_type === 'installment_plan' ||
+                        offer.benefit_type === 'schedule_change' ||
+                        offer.benefit_type === 'route_practice') && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                            Benefit Type
+                          </label>
+                          <div className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-semibold">
+                            {offer.benefit_type === 'installment_plan'
+                              ? '50% Start + 50% Mid-Course (No Fee Change)'
+                              : offer.benefit_type === 'schedule_change'
+                                ? 'One-Time Lesson Reschedule (≥24h Notice)'
+                                : 'Everyday Route Practice (Regular Duration)'}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Public Wording / Description
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={offer.description}
+                          onChange={(e) => updateLocalOfferField({ description: e.target.value })}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Eligibility Rules
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={offer.eligibility}
+                          onChange={(e) => updateLocalOfferField({ eligibility: e.target.value })}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Snapshot Terms Summary
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={offer.terms}
+                          onChange={(e) => updateLocalOfferField({ terms: e.target.value })}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                          Applicable Packages ({offer.applicable_package_ids.length === 0 ? 'All Active Packages' : `${offer.applicable_package_ids.length} selected`})
+                        </span>
+                        {offer.applicable_package_ids.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => updateLocalOfferField({ applicable_package_ids: [] })}
+                            className="text-[11px] font-semibold text-teal-600 hover:underline cursor-pointer"
+                          >
+                            Reset to All Packages
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {packages.filter((p) => p.is_active).map((pkg) => {
+                          const checked =
+                            offer.applicable_package_ids.length === 0 ||
+                            offer.applicable_package_ids.includes(pkg.id);
+                          return (
+                            <button
+                              key={pkg.id}
+                              type="button"
+                              onClick={() => toggleOfferPkg(pkg.id)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                                offer.applicable_package_ids.includes(pkg.id)
+                                  ? 'bg-teal-600 text-white border-teal-600'
+                                  : offer.applicable_package_ids.length === 0
+                                    ? 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-teal-200 dark:border-teal-800'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              {checked ? '✓ ' : ''}{pkg.name} ({formatINR(pkg.fee)})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
@@ -1182,7 +1470,7 @@ export const SettingsPage: React.FC = () => {
           <div className="flex items-center gap-3 text-rose-600 bg-rose-50 dark:bg-rose-950/40 p-3.5 rounded-xl border border-rose-200 dark:border-rose-900">
             <AlertTriangle className="w-5 h-5 shrink-0" />
             <p className="text-xs font-medium">
-              This will remove all candidates, appointments, payments, expenses, instructors, and vehicles so you can start with a 100% clean database for Gem Driving School.
+              This will clear all operational records (candidates, enrolments, enquiries, renewal cases, appointments, payments, expenses, instructors, and vehicles) while preserving your Packages, Offers CMS, and School Settings.
             </p>
           </div>
           <div className="flex justify-end gap-3">

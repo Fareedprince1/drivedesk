@@ -202,7 +202,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(profile));
         } else if (event === 'SIGNED_OUT') {
           db.setActiveUser(null, null);
-          db.clearAllData();
+          db.clearLocalOperationalCache();
           setUser(null);
           localStorage.removeItem(AUTH_STORAGE_KEY);
         }
@@ -361,7 +361,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Sign out error:', err);
     } finally {
       db.setActiveUser(null, null);
-      db.clearAllData();
+      db.clearLocalOperationalCache();
       setUser(null);
       localStorage.removeItem(AUTH_STORAGE_KEY);
     }

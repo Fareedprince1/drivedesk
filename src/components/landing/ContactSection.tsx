@@ -1,26 +1,73 @@
-import React, { useState, useEffect } from 'react';
-import { Send, Phone, Mail, MapPin, Clock, CheckCircle2, AlertCircle, MessageSquare } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Send,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  MessageSquare,
+  FileCheck2,
+  Car,
+  Tag,
+} from 'lucide-react';
 import { LANDING_DATA } from '../../data/landingData';
 import { db } from '../../lib/storage';
-import type { LandingPageConfig } from '../../types';
+import type { EnquiryServiceType, LandingOfferConfig, LandingPageConfig } from '../../types';
 
 interface ContactSectionProps {
   selectedCourse?: string;
+  selectedService?: EnquiryServiceType;
+  selectedOfferSlug?: string | null;
+  attribution?: {
+    source?: string | null;
+    campaign?: string | null;
+  };
   config?: LandingPageConfig;
+  onServiceChange?: (service: EnquiryServiceType) => void;
+  onOfferChange?: (offerSlug: string | null) => void;
 }
 
-export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, config }) => {
+export const ContactSection: React.FC<ContactSectionProps> = ({
+  selectedCourse,
+  selectedService,
+  selectedOfferSlug,
+  attribution,
+  config,
+  onServiceChange,
+  onOfferChange,
+}) => {
+  const activePackages = useMemo(() => db.getPackages(true), [config]);
   const availableCourses =
     config?.courses && config.courses.length > 0
       ? config.courses
       : LANDING_DATA.courses;
 
+  // Strictly ONLY published offers (unpublished/draft offers must stay completely private)
+  const publishedOffers = useMemo<LandingOfferConfig[]>(() => {
+    const sourceOffers = config?.offers || db.getPublishedOffers();
+    return sourceOffers.filter((o) => {
+      if (o.status !== 'published') return false;
+      if (o.benefit_type === 'fixed_discount' && (!o.discount_amount || o.discount_amount <= 0)) {
+        return false;
+      }
+      return true;
+    });
+  }, [config]);
+
+  const defaultCourseTitle = selectedCourse || availableCourses[0]?.title || 'Four-Wheeler Comprehensive';
+
+  const [serviceType, setServiceType] = useState<EnquiryServiceType>(selectedService || 'training');
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    course: selectedCourse || availableCourses[0]?.title || 'Four-Wheeler Comprehensive',
+    course: defaultCourseTitle,
+    licenceExpiryDate: '',
+    expiryUnknown: false,
     message: '',
   });
+  const [selectedOfferId, setSelectedOfferId] = useState<string>('');
 
   const schoolName = config?.schoolName || LANDING_DATA.schoolInfo.name;
   const addressLine1 = config?.addressLine1 || LANDING_DATA.schoolInfo.addressLine1;
@@ -33,13 +80,84 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
   const operatingDays = config?.operatingDays || LANDING_DATA.schoolInfo.operatingDays;
   const whatsappNumber = config?.whatsappNumber || LANDING_DATA.schoolInfo.whatsappNumber;
 
-  const [submittedInfo, setSubmittedInfo] = useState<{ name: string; phone: string; course: string } | null>(null);
+  const [submittedInfo, setSubmittedInfo] = useState<{
+    name: string;
+    phone: string;
+    course: string;
+    serviceType: EnquiryServiceType;
+    offerTitle?: string | null;
+  } | null>(null);
 
+  const selectedPackage = useMemo(() => {
+    const matchedCourse = availableCourses.find((c) => c.title === formData.course);
+    return (
+      activePackages.find(
+        (p) =>
+          (matchedCourse && (p.id === matchedCourse.id || p.name.toLowerCase() === matchedCourse.title.toLowerCase())) ||
+          p.name.toLowerCase() === formData.course.toLowerCase()
+      ) || null
+    );
+  }, [activePackages, availableCourses, formData.course]);
+
+  const eligibleOffers = useMemo(() => {
+    if (serviceType !== 'training') return [];
+    return publishedOffers.filter((o) =>
+      db.isOfferEligibleForPackage(o, selectedPackage?.id || null)
+    );
+  }, [publishedOffers, selectedPackage, serviceType]);
+
+  // Sync external service selection (e.g. clicking "Enquire about renewal")
+  useEffect(() => {
+    if (selectedService) {
+      setServiceType(selectedService);
+      if (selectedService === 'licence_renewal') {
+        setSelectedOfferId('');
+      }
+    }
+  }, [selectedService]);
+
+  // Sync external course selection (e.g. clicking "Enquire for this Course")
   useEffect(() => {
     if (selectedCourse) {
       setFormData((prev) => ({ ...prev, course: selectedCourse }));
     }
   }, [selectedCourse]);
+
+  // Preselect offer ONLY when published AND eligible for the selected package
+  useEffect(() => {
+    if (serviceType !== 'training') {
+      setSelectedOfferId('');
+      return;
+    }
+    if (!selectedOfferSlug) {
+      return;
+    }
+    const key = selectedOfferSlug.trim().toLowerCase();
+    const matched = publishedOffers.find(
+      (o) => o.slug.toLowerCase() === key || o.id.toLowerCase() === key
+    );
+    if (matched && db.isOfferEligibleForPackage(matched, selectedPackage?.id || null)) {
+      setSelectedOfferId(matched.id);
+    } else {
+      // Offer is draft, unavailable, or ineligible -> keep regular package terms without error
+      setSelectedOfferId('');
+    }
+  }, [selectedOfferSlug, publishedOffers, selectedPackage, serviceType]);
+
+  // If user switches package and selected offer is no longer eligible, clear it cleanly
+  useEffect(() => {
+    if (!selectedOfferId) return;
+    const stillEligible = eligibleOffers.some((o) => o.id === selectedOfferId);
+    if (!stillEligible) {
+      setSelectedOfferId('');
+      onOfferChange?.(null);
+    }
+  }, [eligibleOffers, selectedOfferId, onOfferChange]);
+
+  const activeSelectedOffer = useMemo(
+    () => eligibleOffers.find((o) => o.id === selectedOfferId) || null,
+    [eligibleOffers, selectedOfferId]
+  );
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -61,7 +179,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
       newErrors.phone = 'Please enter a valid 10-digit mobile number';
     }
 
-    if (!formData.course) {
+    if (serviceType === 'training' && !formData.course) {
       newErrors.course = 'Please select a course';
     }
 
@@ -69,16 +187,40 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
     return Object.keys(newErrors).length === 0;
   };
 
+  const handleSwitchService = (nextService: EnquiryServiceType) => {
+    setServiceType(nextService);
+    setErrors({});
+    if (nextService === 'licence_renewal') {
+      setSelectedOfferId('');
+      onOfferChange?.(null);
+    }
+    onServiceChange?.(nextService);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
 
     setIsSubmitting(true);
+    const isRenewal = serviceType === 'licence_renewal';
+    const submittedCourseLabel = isRenewal ? 'Licence Renewal Assistance' : formData.course;
+    const cleanSource = attribution?.source?.trim() ? attribution.source.trim().toLowerCase() : 'direct';
+    const cleanCampaign = attribution?.campaign?.trim() || null;
+
     try {
       db.addEnquiry({
         full_name: formData.name,
         phone: formData.phone,
-        course_interest: formData.course,
+        service_type: serviceType,
+        course_interest: submittedCourseLabel,
+        package_id: isRenewal ? null : (selectedPackage?.id || null),
+        licence_expiry_date: isRenewal && !formData.expiryUnknown && formData.licenceExpiryDate ? formData.licenceExpiryDate : null,
+        expiry_unknown: isRenewal ? (formData.expiryUnknown || !formData.licenceExpiryDate) : false,
+        source: cleanSource,
+        campaign: cleanCampaign,
+        offer_id: !isRenewal && activeSelectedOffer ? activeSelectedOffer.id : null,
+        offer_slug: !isRenewal && activeSelectedOffer ? activeSelectedOffer.slug : null,
+        offer_title: !isRenewal && activeSelectedOffer ? activeSelectedOffer.title : null,
         message: formData.message,
       });
     } catch (err) {
@@ -91,31 +233,35 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
       setSubmittedInfo({
         name: formData.name,
         phone: formData.phone,
-        course: formData.course,
+        course: submittedCourseLabel,
+        serviceType,
+        offerTitle: !isRenewal && activeSelectedOffer ? activeSelectedOffer.title : null,
       });
       setFormData({
         name: '',
         phone: '',
         course: selectedCourse || availableCourses[0]?.title || 'Four-Wheeler Comprehensive',
+        licenceExpiryDate: '',
+        expiryUnknown: false,
         message: '',
       });
-    }, 400);
+    }, 300);
   };
 
   return (
-    <section id="contact" className="py-20 md:py-28 bg-slate-900 text-white relative">
+    <section id="contact" className="py-20 md:py-28 bg-slate-900 text-white relative scroll-mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-900/50 border border-blue-700/60 text-blue-300 text-xs font-semibold uppercase tracking-wider">
             <Mail className="w-3.5 h-3.5 text-amber-400" />
-            <span>Admissions & Support</span>
+            <span>Admissions &amp; Support</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">
-            Contact & Quick Enquiry
+            Contact &amp; Quick Enquiry
           </h2>
           <p className="text-base sm:text-lg text-slate-300">
-            Have a question or ready to book your first lesson? Send us a message or visit our academy.
+            Have a question, ready to book your first lesson, or need driving licence renewal help? Send us an enquiry below.
           </p>
         </div>
 
@@ -131,13 +277,11 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
                   {schoolName}
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Official training branch & student desk
+                  Official training branch &amp; student desk
                 </p>
               </div>
 
-              {/* Contact Information Items */}
               <div className="space-y-4 text-sm text-slate-300">
-                {/* Address */}
                 <div className="flex items-start gap-3.5">
                   <div className="w-9 h-9 rounded-xl bg-blue-950 border border-blue-800/80 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
                     <MapPin className="w-4 h-4" />
@@ -152,7 +296,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
                   </div>
                 </div>
 
-                {/* Phone Numbers */}
                 <div className="flex items-start gap-3.5">
                   <div className="w-9 h-9 rounded-xl bg-blue-950 border border-blue-800/80 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
                     <Phone className="w-4 h-4" />
@@ -176,7 +319,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
                   </div>
                 </div>
 
-                {/* Email */}
                 <div className="flex items-start gap-3.5">
                   <div className="w-9 h-9 rounded-xl bg-blue-950 border border-blue-800/80 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
                     <Mail className="w-4 h-4" />
@@ -192,7 +334,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
                   </div>
                 </div>
 
-                {/* Working Hours */}
                 <div className="flex items-start gap-3.5">
                   <div className="w-9 h-9 rounded-xl bg-blue-950 border border-blue-800/80 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
                     <Clock className="w-4 h-4" />
@@ -215,11 +356,43 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
           <div className="lg:col-span-7">
             <div className="p-7 sm:p-9 rounded-2xl bg-slate-800/90 border border-slate-700 shadow-2xl relative">
               <h3 className="text-2xl font-bold text-white tracking-tight mb-2">
-                Send an Enquiry
+                {serviceType === 'licence_renewal' ? 'Licence Renewal Enquiry' : 'Send an Enquiry'}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-300 mb-6">
-                Fill this form and our admission coordinator will call you back within 2 hours.
+              <p className="text-xs sm:text-sm text-slate-300 mb-5">
+                {serviceType === 'licence_renewal'
+                  ? 'Request RTO licence renewal assistance without selecting any training course.'
+                  : 'Fill this form and our admission coordinator will call you back within 2 hours.'}
               </p>
+
+              {/* Service Mode Toggle */}
+              {!isSubmitted && (
+                <div className="grid grid-cols-2 gap-2 p-1.5 rounded-xl bg-slate-900 border border-slate-700 mb-6">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchService('training')}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-bold transition ${
+                      serviceType === 'training'
+                        ? 'bg-amber-400 text-slate-950 shadow-sm'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Car className="w-4 h-4" />
+                    <span>Driving Training</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchService('licence_renewal')}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-bold transition ${
+                      serviceType === 'licence_renewal'
+                        ? 'bg-amber-400 text-slate-950 shadow-sm'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <FileCheck2 className="w-4 h-4" />
+                    <span>Licence Renewal</span>
+                  </button>
+                </div>
+              )}
 
               {isSubmitted ? (
                 <div className="p-6 rounded-2xl bg-emerald-950/40 border border-emerald-600/60 text-center space-y-4 animate-in fade-in">
@@ -230,13 +403,17 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
                     Thank You! Enquiry Submitted
                   </h4>
                   <p className="text-sm text-slate-300 max-w-md mx-auto">
-                    We have received your details for <strong>{submittedInfo?.course || 'Driving Course'}</strong>. Our admissions coordinator will reach out to you shortly.
+                    We have received your request for <strong>{submittedInfo?.course || 'Driving Course'}</strong>
+                    {submittedInfo?.offerTitle ? (
+                      <> with offer <strong>{submittedInfo.offerTitle}</strong></>
+                    ) : null}
+                    . Our coordinator will reach out to you shortly.
                   </p>
 
                   <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
                     <a
-                      href={`https://wa.me/${LANDING_DATA.schoolInfo.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                        `Hi Gem Driving School, I submitted an enquiry on your website for "${submittedInfo?.course || 'Driving Course'}". My name is ${submittedInfo?.name || ''} (${submittedInfo?.phone || ''}).`
+                      href={`https://wa.me/${whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                        `Hi ${schoolName}, I submitted an enquiry on your website for "${submittedInfo?.course || 'Driving Course'}"${submittedInfo?.offerTitle ? ` (Offer: ${submittedInfo.offerTitle})` : ''}. My name is ${submittedInfo?.name || ''} (${submittedInfo?.phone || ''}).`
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -266,7 +443,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
                       type="text"
                       id="name"
                       name="name"
-                      placeholder="e.g. John Doe"
+                      placeholder="e.g. Aarav Sharma"
                       value={formData.name}
                       onChange={(e) => {
                         setFormData({ ...formData, name: e.target.value });
@@ -316,42 +493,121 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
                     )}
                   </div>
 
-                  {/* Course Dropdown */}
-                  <div>
-                    <label htmlFor="course" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5">
-                      Interested Driving Course *
-                    </label>
-                    <select
-                      id="course"
-                      name="course"
-                      value={formData.course}
-                      onChange={(e) => setFormData({ ...formData, course: e.target.value })}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm"
-                    >
-                      {availableCourses.map((c) => (
-                        <option key={c.id} value={c.title}>
-                          {c.title} — {c.duration} ({c.fee})
-                        </option>
-                      ))}
-                      <option value="Learners Licence (LL) Assistance Only">
-                        Learner’s Licence (LL) Assistance Only
-                      </option>
-                      <option value="Driving Licence (DL) Renewal / Endorsement">
-                        Driving Licence (DL) Renewal / Endorsement
-                      </option>
-                    </select>
-                  </div>
+                  {serviceType === 'licence_renewal' ? (
+                    /* Licence Renewal Specific Fields (No training package required) */
+                    <div className="p-4 rounded-xl bg-slate-900/90 border border-blue-800/50 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="licenceExpiryDate" className="block text-xs font-bold text-slate-200 uppercase tracking-wider">
+                          Licence Expiry Date (If Known)
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={formData.expiryUnknown}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                expiryUnknown: e.target.checked,
+                                licenceExpiryDate: e.target.checked ? '' : formData.licenceExpiryDate,
+                              })
+                            }
+                            className="rounded text-amber-400 focus:ring-amber-400"
+                          />
+                          <span>Expiry date unknown</span>
+                        </label>
+                      </div>
+
+                      {!formData.expiryUnknown && (
+                        <input
+                          type="date"
+                          id="licenceExpiryDate"
+                          name="licenceExpiryDate"
+                          value={formData.licenceExpiryDate}
+                          onChange={(e) =>
+                            setFormData({ ...formData, licenceExpiryDate: e.target.value, expiryUnknown: false })
+                          }
+                          className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm font-mono"
+                        />
+                      )}
+                      <p className="text-[11px] text-slate-400">
+                        No training package selection needed. Our team will track your renewal and assist with RTO paperwork.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Training Package / Course Dropdown */}
+                      <div>
+                        <label htmlFor="course" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5">
+                          Interested Driving Course *
+                        </label>
+                        <select
+                          id="course"
+                          name="course"
+                          value={formData.course}
+                          onChange={(e) => setFormData({ ...formData, course: e.target.value })}
+                          className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm"
+                        >
+                          {availableCourses.map((c) => (
+                            <option key={c.id} value={c.title}>
+                              {c.title} — {c.duration} ({c.fee})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Eligible Published Offers Dropdown */}
+                      {eligibleOffers.length > 0 && (
+                        <div>
+                          <label htmlFor="offer" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                            <Tag className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Apply an Active Offer (Optional)</span>
+                          </label>
+                          <select
+                            id="offer"
+                            name="offer"
+                            value={selectedOfferId}
+                            onChange={(e) => {
+                              const nextId = e.target.value;
+                              setSelectedOfferId(nextId);
+                              const nextOffer = eligibleOffers.find((o) => o.id === nextId);
+                              onOfferChange?.(nextOffer?.slug || null);
+                            }}
+                            className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm"
+                          >
+                            <option value="">Regular Package Terms (No Offer)</option>
+                            {eligibleOffers.map((offer) => (
+                              <option key={offer.id} value={offer.id}>
+                                {offer.title} ({offer.badge})
+                              </option>
+                            ))}
+                          </select>
+
+                          {activeSelectedOffer && (
+                            <p className="mt-1.5 text-xs text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-lg px-3 py-2">
+                              <strong>Selected Offer:</strong> {activeSelectedOffer.description}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
 
                   {/* Message */}
                   <div>
                     <label htmlFor="message" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5">
-                      Preferred Timings or Questions (Optional)
+                      {serviceType === 'licence_renewal'
+                        ? 'Driving Licence Details / Questions (Optional)'
+                        : 'Preferred Timings or Questions (Optional)'}
                     </label>
                     <textarea
                       id="message"
                       name="message"
                       rows={3}
-                      placeholder="e.g. I prefer 7 AM morning slot before office, or weekend training only..."
+                      placeholder={
+                        serviceType === 'licence_renewal'
+                          ? 'e.g. KA-03 DL expiring next month, need address update or renewal assistance...'
+                          : 'e.g. I prefer 7 AM morning slot before office, or weekend training only...'
+                      }
                       value={formData.message}
                       onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                       className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm resize-none"
@@ -372,7 +628,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ selectedCourse, 
                     ) : (
                       <>
                         <Send className="w-5 h-5" />
-                        <span>Submit Enquiry</span>
+                        <span>
+                          {serviceType === 'licence_renewal' ? 'Submit Renewal Enquiry' : 'Submit Enquiry'}
+                        </span>
                       </>
                     )}
                   </button>

@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   Globe,
   MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { db } from '../../lib/storage';
@@ -25,9 +26,15 @@ export const Sidebar: React.FC = () => {
   const [newEnquiryCount, setNewEnquiryCount] = React.useState(() => {
     return db.getEnquiries('new').length;
   });
+  const [dueRenewalCount, setDueRenewalCount] = React.useState(() => {
+    return db.getDueRenewalCases().length;
+  });
 
   React.useEffect(() => {
-    const updateCount = () => setNewEnquiryCount(db.getEnquiries('new').length);
+    const updateCount = () => {
+      setNewEnquiryCount(db.getEnquiries('new').length);
+      setDueRenewalCount(db.getDueRenewalCases().length);
+    };
     window.addEventListener('storage', updateCount);
     window.addEventListener('drivedesk_sync_complete', updateCount);
     return () => {
@@ -49,6 +56,12 @@ export const Sidebar: React.FC = () => {
     { to: '/instructors', label: 'Instructors', icon: GraduationCap },
     { to: '/vehicles', label: 'Vehicles', icon: Car },
     { to: '/driving-tests', label: 'Driving Tests', icon: FileCheck2 },
+    {
+      to: '/renewals',
+      label: 'Renewals',
+      icon: RefreshCw,
+      badge: isAdmin && dueRenewalCount > 0 ? dueRenewalCount : undefined,
+    },
     // Admin only (Strict Financial Privacy & Control)
     ...(isAdmin
       ? [

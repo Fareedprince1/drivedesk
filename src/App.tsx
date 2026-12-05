@@ -17,6 +17,7 @@ import { ExpensesPage } from './pages/expenses/ExpensesPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { LandingPage } from './pages/LandingPage';
 import { EnquiriesPage } from './pages/enquiries/EnquiriesPage';
+import { RenewalsPage } from './pages/renewals/RenewalsPage';
 import { db } from './lib/storage';
 import { supabase } from './lib/supabase';
 
@@ -128,6 +129,7 @@ export const App: React.FC = () => {
             {/* Operational Management Routes */}
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/enquiries" element={<EnquiriesPage />} />
+            <Route path="/renewals" element={<RenewalsPage />} />
             <Route path="/candidates" element={<CandidatesList />} />
             <Route path="/candidates/:id" element={<CandidateDetail />} />
             <Route path="/appointments" element={<AppointmentsPage />} />

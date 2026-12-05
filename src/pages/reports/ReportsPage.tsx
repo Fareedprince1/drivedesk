@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
   Database,
   RotateCcw,
+  Megaphone,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatDate, formatINR, formatTime12, getTodayIST } from '../../lib/formatters';
@@ -33,7 +34,7 @@ import type {
   Vehicle,
 } from '../../types';
 
-type ReportTab = 'pnl' | 'revenue' | 'appointments' | 'instructors' | 'vehicles' | 'pending';
+type ReportTab = 'pnl' | 'revenue' | 'appointments' | 'instructors' | 'vehicles' | 'pending' | 'campaigns';
 type DateRangePreset = 'today' | 'this_week' | 'this_month' | 'last_month' | 'last_90_days' | 'custom';
 
 export const ReportsPage: React.FC = () => {
@@ -241,6 +242,11 @@ export const ReportsPage: React.FC = () => {
 
   const totalOutstanding = pendingBalances.reduce((sum, item) => sum + item.balance, 0);
 
+  const campaignSummary = useMemo(
+    () => db.getCampaignAttributionSummary({ startDate, endDate }),
+    [startDate, endDate, refreshKey]
+  );
+
   // Handlers
   const handlePrint = () => {
     window.print();
@@ -315,6 +321,30 @@ export const ReportsPage: React.FC = () => {
         formatDate(item.lastPaymentDate),
       ]);
       exportToCSV(`GemDrivingSchool_Pending_Balances_${todayStr}.csv`, headers, rows);
+    } else if (activeTab === 'campaigns') {
+      const headers = [
+        'Source',
+        'Campaign',
+        'Unique Enquiries',
+        'Training Enquiries',
+        'Enquiries Contacted',
+        'Training Admissions',
+        'Conversion Rate %',
+        'Renewal Enquiries (Separate)',
+        'Direct Admissions (No Enquiry)',
+      ];
+      const rows = campaignSummary.groups.map((g) => [
+        g.source,
+        g.campaign,
+        g.uniqueEnquiries,
+        g.uniqueTrainingEnquiries,
+        g.enquiriesContacted,
+        g.trainingAdmissions,
+        `${g.conversionRate}%`,
+        g.renewalEnquiries,
+        g.directAdmissionsWithoutEnquiry,
+      ]);
+      exportToCSV(`GemDrivingSchool_Campaign_Attribution_${startDate}_to_${endDate}.csv`, headers, rows);
     }
   };
 
@@ -450,6 +480,7 @@ export const ReportsPage: React.FC = () => {
           { key: 'instructors', label: 'Instructor Utilization', icon: Users },
           { key: 'vehicles', label: 'Vehicle Fleet & Maintenance', icon: Car },
           { key: 'pending', label: 'Pending Fee Balances', icon: AlertCircle },
+          { key: 'campaigns', label: 'Campaign Attribution', icon: Megaphone },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -927,6 +958,137 @@ export const ReportsPage: React.FC = () => {
                       </td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: CAMPAIGN ATTRIBUTION SUMMARY */}
+      {activeTab === 'campaigns' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold uppercase text-slate-400">Unique Enquiries</div>
+              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+                {campaignSummary.totals.uniqueEnquiries}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                {campaignSummary.totals.uniqueTrainingEnquiries} training leads
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold uppercase text-slate-400">Enquiries Contacted</div>
+              <div className="text-2xl font-black text-blue-600 dark:text-blue-400 mt-1">
+                {campaignSummary.totals.enquiriesContacted}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Preserves contact history after enrolment
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold uppercase text-slate-400">Training Admissions</div>
+              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                {campaignSummary.totals.trainingAdmissions}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                From unique training enquiries
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold uppercase text-teal-600">Conversion Rate</div>
+              <div className="text-2xl font-black text-teal-600 dark:text-teal-400 mt-1">
+                {campaignSummary.totals.conversionRate}%
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Admissions / Unique Training Enquiries
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold uppercase text-indigo-600">Renewal Enquiries</div>
+              <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
+                {campaignSummary.totals.renewalEnquiries}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Tracked separately from training
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Source &amp; Campaign Conversion Breakdown
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Converted leads appear once in attribution. Legacy records without attribution appear under &ldquo;Unknown&rdquo;.
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 text-slate-500 uppercase">
+                    <th className="py-3 px-4">Source</th>
+                    <th className="py-3 px-3">Campaign</th>
+                    <th className="py-3 px-3 text-right">Unique Enquiries</th>
+                    <th className="py-3 px-3 text-right">Training Enquiries</th>
+                    <th className="py-3 px-3 text-right">Contacted</th>
+                    <th className="py-3 px-3 text-right">Training Admissions</th>
+                    <th className="py-3 px-3 text-right">Conversion Rate</th>
+                    <th className="py-3 px-3 text-right">Renewals (Sep.)</th>
+                    <th className="py-3 px-4 text-right">Direct (No Enquiry)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                  {campaignSummary.groups.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="text-center py-10 text-slate-400">
+                        No enquiries or campaign leads recorded for {formatDate(startDate)} to {formatDate(endDate)}.
+                      </td>
+                    </tr>
+                  ) : (
+                    campaignSummary.groups.map((row) => (
+                      <tr
+                        key={`${row.source}::${row.campaign}`}
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30"
+                      >
+                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                          {row.source}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300">
+                          {row.campaign}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold">
+                          {row.uniqueEnquiries}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono">
+                          {row.uniqueTrainingEnquiries}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-blue-600">
+                          {row.enquiriesContacted}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600">
+                          {row.trainingAdmissions}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-extrabold text-teal-600">
+                          {row.conversionRate}%
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-indigo-600">
+                          {row.renewalEnquiries}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-slate-500">
+                          {row.directAdmissionsWithoutEnquiry}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

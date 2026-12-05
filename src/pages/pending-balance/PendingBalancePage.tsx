@@ -212,7 +212,12 @@ export const PendingBalancePage: React.FC = () => {
                       </td>
 
                       <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
-                        {item.activeEnrollment.package_name}
+                        <div>{item.activeEnrollment.package_name}</div>
+                        {item.activeEnrollment.payment_plan === 'two_installments' && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                            50% / 50% Split Plan
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">

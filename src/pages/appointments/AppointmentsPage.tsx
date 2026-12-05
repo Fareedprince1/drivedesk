@@ -69,6 +69,7 @@ export const AppointmentsPage: React.FC = () => {
   const [bookingVehicleId, setBookingVehicleId] = useState<string>('');
   const [bookingStartTime, setBookingStartTime] = useState<string>('08:00');
   const [bookingRemarks, setBookingRemarks] = useState('');
+  const [bookingCustomRoute, setBookingCustomRoute] = useState('');
   const [numClassesToBook, setNumClassesToBook] = useState(5);
   const [adminOverrideRemaining, setAdminOverrideRemaining] = useState(false);
   const [bookingError, setBookingError] = useState('');
@@ -80,10 +81,13 @@ export const AppointmentsPage: React.FC = () => {
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleTime, setRescheduleTime] = useState('');
   const [rescheduleReason, setRescheduleReason] = useState('');
+  const [useScheduleOffer, setUseScheduleOffer] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [reassignInstId, setReassignInstId] = useState('');
   const [reassignVehId, setReassignVehId] = useState('');
-  const [modalTab, setModalTab] = useState<'status' | 'reschedule' | 'reassign' | 'cancel'>('status');
+  const [customRouteInput, setCustomRouteInput] = useState('');
+  const [customRouteStatus, setCustomRouteStatus] = useState<'pending' | 'approved' | 'declined'>('pending');
+  const [modalTab, setModalTab] = useState<'status' | 'reschedule' | 'route' | 'reassign' | 'cancel'>('status');
 
   // Bulk Reassign Modal
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
@@ -186,6 +190,8 @@ export const AppointmentsPage: React.FC = () => {
             end_time: endTime,
             status: 'booked',
             remarks: bookingRemarks.trim() || undefined,
+            custom_route_requested: bookingCustomRoute.trim() || null,
+            custom_route_approval_status: bookingCustomRoute.trim() ? 'pending' : null,
             rescheduled_from_id: null,
             created_by: role === 'admin' ? 'Admin' : 'Staff',
           },
@@ -193,6 +199,7 @@ export const AppointmentsPage: React.FC = () => {
         );
         setIsBookModalOpen(false);
         setBookingRemarks('');
+        setBookingCustomRoute('');
         setSearchParams({});
         setRefreshKey((k) => k + 1);
       } catch (err: any) {
@@ -242,23 +249,57 @@ export const AppointmentsPage: React.FC = () => {
     setIsManageModalOpen(false);
   };
 
-  // Submit Reschedule
+  // Submit Reschedule (supports standard reschedule OR One-Time Schedule Change Offer)
   const handleRescheduleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAppointment) return;
     try {
-      db.rescheduleAppointment(
+      if (useScheduleOffer) {
+        db.useOneTimeScheduleChange(
+          selectedAppointment.id,
+          rescheduleDate,
+          rescheduleTime,
+          getNextSlot(rescheduleTime),
+          rescheduleReason,
+          role
+        );
+      } else {
+        db.rescheduleAppointment(
+          selectedAppointment.id,
+          rescheduleDate,
+          rescheduleTime,
+          getNextSlot(rescheduleTime),
+          rescheduleReason,
+          role
+        );
+      }
+      setRefreshKey((k) => k + 1);
+      setIsManageModalOpen(false);
+      setUseScheduleOffer(false);
+    } catch (err: any) {
+      alert(err?.message || 'Reschedule conflict');
+    }
+  };
+
+  // Submit Everyday Route Request / Instructor Approval
+  const handleCustomRouteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAppointment || !customRouteInput.trim()) return;
+    try {
+      const inst = instructors.find((i) => i.id === selectedAppointment.instructor_id);
+      db.updateAppointmentCustomRoute(
         selectedAppointment.id,
-        rescheduleDate,
-        rescheduleTime,
-        getNextSlot(rescheduleTime),
-        rescheduleReason,
+        {
+          routeRequested: customRouteInput.trim(),
+          approvalStatus: customRouteStatus,
+          approvedBy: customRouteStatus === 'approved' ? inst?.name || 'Instructor' : undefined,
+        },
         role
       );
       setRefreshKey((k) => k + 1);
       setIsManageModalOpen(false);
     } catch (err: any) {
-      alert(err?.message || 'Reschedule conflict');
+      alert(err?.message || 'Unable to update route request');
     }
   };
 
@@ -497,6 +538,9 @@ export const AppointmentsPage: React.FC = () => {
                       setRescheduleTime(app.start_time);
                       setReassignInstId(app.instructor_id);
                       setReassignVehId(app.vehicle_id);
+                      setCustomRouteInput(app.custom_route_requested || '');
+                      setCustomRouteStatus(app.custom_route_approval_status || 'pending');
+                      setUseScheduleOffer(false);
                       setIsManageModalOpen(true);
                     }}
                     className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-2.5 active:bg-slate-50 dark:active:bg-slate-800/60 transition cursor-pointer"
@@ -828,6 +872,25 @@ export const AppointmentsPage: React.FC = () => {
             />
           </div>
 
+          {(() => {
+            const candObj = candidates.find((c) => c.id === selectedCandidateId);
+            if (!candObj?.active_enrollment?.everyday_route_allowed) return null;
+            return (
+              <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-1.5">
+                <label className="block text-xs font-bold text-teal-800 dark:text-teal-200">
+                  Practise Your Everyday Route (Optional — same 30-min slot &amp; package count)
+                </label>
+                <input
+                  type="text"
+                  value={bookingCustomRoute}
+                  onChange={(e) => setBookingCustomRoute(e.target.value)}
+                  placeholder="e.g. Home -> MG Road Office Commute"
+                  className="w-full px-3 py-1.5 text-xs rounded-lg border border-teal-200 dark:border-teal-700 bg-white dark:bg-slate-800"
+                />
+              </div>
+            );
+          })()}
+
           {isAdmin && (
             <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-500 pt-1">
               <input
@@ -905,8 +968,8 @@ export const AppointmentsPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Action Tabs: Reschedule, Reassign, Cancel */}
-            <div className="flex border-b border-slate-200 dark:border-slate-800 pt-2">
+            {/* Action Tabs: Reschedule, Route, Reassign, Cancel */}
+            <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-800 pt-2">
               <button
                 onClick={() => setModalTab('reschedule')}
                 className={`py-2 px-3 text-xs font-bold border-b-2 transition ${
@@ -916,6 +979,20 @@ export const AppointmentsPage: React.FC = () => {
                 }`}
               >
                 Reschedule
+              </button>
+              <button
+                onClick={() => {
+                  setCustomRouteInput(selectedAppointment.custom_route_requested || '');
+                  setCustomRouteStatus(selectedAppointment.custom_route_approval_status || 'pending');
+                  setModalTab('route');
+                }}
+                className={`py-2 px-3 text-xs font-bold border-b-2 transition ${
+                  modalTab === 'route'
+                    ? 'border-teal-600 text-teal-600'
+                    : 'border-transparent text-slate-400'
+                }`}
+              >
+                Everyday Route
               </button>
               <button
                 onClick={() => setModalTab('reassign')}
@@ -942,6 +1019,28 @@ export const AppointmentsPage: React.FC = () => {
             {/* Reschedule Tab */}
             {modalTab === 'reschedule' && (
               <form onSubmit={handleRescheduleSubmit} className="space-y-3 pt-2">
+                {(() => {
+                  const enr = db.getEnrollmentById(selectedAppointment.enrollment_id);
+                  if (!enr?.schedule_change_allowed) return null;
+                  return (
+                    <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-xs space-y-1.5">
+                      <div className="font-bold text-indigo-900 dark:text-indigo-200">
+                        One-Time Schedule Change Offer ({enr.schedule_change_used ? 'Already Used' : '1 Change Available'})
+                      </div>
+                      {!enr.schedule_change_used && (
+                        <label className="flex items-center gap-2 cursor-pointer text-indigo-800 dark:text-indigo-300">
+                          <input
+                            type="checkbox"
+                            checked={useScheduleOffer}
+                            onChange={(e) => setUseScheduleOffer(e.target.checked)}
+                            className="rounded text-indigo-600"
+                          />
+                          <span>Apply 24-hour notice benefit &amp; record benefit usage</span>
+                        </label>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -991,6 +1090,50 @@ export const AppointmentsPage: React.FC = () => {
                   className="w-full py-2.5 text-xs font-bold rounded-xl bg-teal-600 hover:bg-teal-700 text-white"
                 >
                   Save Rescheduled Booking
+                </button>
+              </form>
+            )}
+
+            {/* Everyday Route Practice Tab */}
+            {modalTab === 'route' && (
+              <form onSubmit={handleCustomRouteSubmit} className="space-y-3 pt-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Requested Everyday Route *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={customRouteInput}
+                    onChange={(e) => setCustomRouteInput(e.target.value)}
+                    placeholder="e.g. Home -> Whitefield Main Road Commute"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Instructor Approval Status
+                  </label>
+                  <select
+                    value={customRouteStatus}
+                    onChange={(e) =>
+                      setCustomRouteStatus(e.target.value as 'pending' | 'approved' | 'declined')
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  >
+                    <option value="pending">Pending Instructor Review</option>
+                    <option value="approved">Approved by Instructor</option>
+                    <option value="declined">Declined / Alternate Suggested</option>
+                  </select>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Lesson duration (30 mins) and package class count remain unchanged.
+                </p>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 text-xs font-bold rounded-xl bg-teal-600 hover:bg-teal-700 text-white"
+                >
+                  Save Route Request &amp; Approval
                 </button>
               </form>
             )}

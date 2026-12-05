@@ -21,11 +21,40 @@ import type {
   UserRole,
   Enquiry,
   EnquiryStatus,
+  EnquiryServiceType,
+  AttributionSource,
   LandingPageConfig,
   LandingCourseConfig,
+  LandingOfferConfig,
+  OfferBenefitType,
+  RenewalCase,
+  RenewalFollowUpStatus,
+  RenewalHistoryEntry,
 } from '../types';
 import { supabase } from './supabase';
-import { DEFAULT_LANDING_CONFIG } from '../data/landingData';
+import { DEFAULT_LANDING_CONFIG, DEFAULT_OFFERS } from '../data/landingData';
+
+export function normalizeSource(source?: string | null): AttributionSource {
+  const s = (source || '').trim().toLowerCase();
+  if (!s) return 'unknown';
+  if (s === 'ig' || s === 'insta' || s === 'instagram') return 'instagram';
+  if (s === 'fb' || s === 'facebook') return 'facebook';
+  if (s === 'yt' || s === 'youtube') return 'youtube';
+  if (s === 'wa' || s === 'whatsapp') return 'whatsapp';
+  if (s === 'direct' || s === 'website') return 'direct';
+  if (s === 'phone' || s === 'call') return 'phone';
+  if (s === 'walk-in' || s === 'walk_in' || s === 'walkin') return 'walk_in';
+  if (s === 'unknown') return 'unknown';
+  return s;
+}
+
+export function isRenewalCourseText(text?: string | null): boolean {
+  const lower = (text || '').toLowerCase();
+  return (
+    lower.includes('renewal') ||
+    lower.includes('endorsement')
+  );
+}
 
 export function generateUUID(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -59,6 +88,8 @@ const STORAGE_KEYS = {
   HOLIDAYS: 'gem_holidays',
   ACTIVITY_LOG: 'gem_activity_log',
   ENQUIRIES: 'gem_enquiries',
+  OFFERS: 'gem_offers',
+  RENEWAL_CASES: 'gem_renewal_cases',
   INIT_FLAG: 'gem_clean_database_v3',
 };
 
@@ -795,11 +826,19 @@ const DB_ALLOWED_COLUMNS: Record<string, string[]> = {
     'id', 'candidate_code', 'full_name', 'mobile', 'alt_mobile',
     'address', 'date_of_birth', 'joining_date', 'll_number',
     'll_issue_date', 'll_expiry_date', 'status', 'notes_summary',
+    'source', 'campaign', 'enquiry_id',
     'deleted_at', 'created_at', 'updated_at', 'admin_id'
   ],
   enrollments: [
     'id', 'candidate_id', 'package_id', 'start_date', 'total_classes',
     'total_fee', 'discount_amount', 'status', 'expiry_date',
+    'source', 'campaign', 'enquiry_id',
+    'offer_id', 'offer_slug', 'offer_title', 'offer_benefit_type',
+    'offer_terms_snapshot', 'offer_eligibility_snapshot', 'offer_eligibility_confirmed',
+    'original_fee', 'agreed_fee', 'payment_plan',
+    'linked_enrollment_id', 'friend_discount_amount', 'friend_discount_applied',
+    'schedule_change_allowed', 'schedule_change_used', 'schedule_change_used_at',
+    'schedule_change_appointment_id', 'everyday_route_allowed',
     'created_at', 'updated_at', 'admin_id'
   ],
   payments: [
@@ -810,8 +849,11 @@ const DB_ALLOWED_COLUMNS: Record<string, string[]> = {
   appointments: [
     'id', 'enrollment_id', 'candidate_id', 'instructor_id',
     'vehicle_id', 'appointment_date', 'start_time', 'end_time',
-    'status', 'remarks', 'rescheduled_from_id', 'created_by',
-    'deleted_at', 'created_at', 'updated_at', 'admin_id'
+    'status', 'remarks', 'rescheduled_from_id',
+    'schedule_change_benefit_used', 'schedule_change_notice_hours',
+    'custom_route_requested', 'custom_route_approval_status',
+    'custom_route_approved_by', 'custom_route_approved_at',
+    'created_by', 'deleted_at', 'created_at', 'updated_at', 'admin_id'
   ],
   vehicles: [
     'id', 'registration_number', 'type', 'model', 'assigned_instructor_id',
@@ -853,8 +895,23 @@ const DB_ALLOWED_COLUMNS: Record<string, string[]> = {
     'old_values', 'new_values', 'created_at', 'admin_id'
   ],
   enquiries: [
-    'id', 'full_name', 'phone', 'course_interest', 'message',
-    'status', 'admin_id', 'notes', 'created_at', 'updated_at'
+    'id', 'full_name', 'phone', 'course_interest', 'service_type',
+    'package_id', 'licence_expiry_date', 'expiry_unknown',
+    'source', 'campaign', 'offer_id', 'offer_slug', 'offer_title',
+    'contacted_at', 'converted_at', 'renewal_case_id',
+    'message', 'status', 'admin_id', 'notes', 'created_at', 'updated_at'
+  ],
+  offers: [
+    'id', 'admin_id', 'slug', 'title', 'badge', 'description',
+    'eligibility', 'terms', 'status', 'benefit_type', 'discount_percent',
+    'discount_amount', 'applicable_package_ids', 'cta_text',
+    'created_at', 'updated_at'
+  ],
+  renewal_cases: [
+    'id', 'admin_id', 'enquiry_id', 'full_name', 'phone', 'licence_number',
+    'licence_expiry_date', 'expiry_unknown', 'follow_up_status', 'notes',
+    'reminder_days_before', 'last_completed_at', 'history', 'source',
+    'campaign', 'created_at', 'updated_at'
   ],
 };
 
@@ -909,6 +966,18 @@ function sanitizePayload(
   }
   if ('instructor_id' in cleaned && cleaned.instructor_id !== null && (!cleaned.instructor_id || !uuidRegex.test(cleaned.instructor_id))) {
     cleaned.instructor_id = null;
+  }
+  const nullableUuidFields = [
+    'enquiry_id',
+    'package_id',
+    'renewal_case_id',
+    'linked_enrollment_id',
+    'schedule_change_appointment_id',
+  ];
+  for (const field of nullableUuidFields) {
+    if (field in cleaned && cleaned[field] !== null && (!cleaned[field] || !uuidRegex.test(cleaned[field]))) {
+      cleaned[field] = null;
+    }
   }
 
   if (table === 'rto_tracking') {
@@ -1063,7 +1132,7 @@ class DriveDeskStorage {
     this.activeSchoolAdminId = schoolAdminId || (userId ? this.activeSchoolAdminId || userId : null);
   }
 
-  ensureInitialized(force = false) {
+  ensureInitialized(force = false, preserveAdminConfig = false) {
     if (typeof localStorage === 'undefined') return;
     if (!localStorage.getItem(STORAGE_KEYS.INIT_FLAG) || force) {
       // Clear out legacy drivedesk_* keys
@@ -1077,10 +1146,28 @@ class DriveDeskStorage {
         console.error(e);
       }
 
-      // Initialize with clean data (0 candidates, 0 appointments, 0 payments, 0 vehicles, 0 instructors)
-      this.set(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
-      this.set(STORAGE_KEYS.PACKAGES, DEFAULT_PACKAGES);
-      this.set(STORAGE_KEYS.DELETED_PACKAGES, []);
+      // Initialize Admin configuration unless preserving existing configuration during operational reset
+      if (!preserveAdminConfig || !localStorage.getItem(STORAGE_KEYS.SETTINGS)) {
+        this.set(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+      }
+      if (!preserveAdminConfig || !localStorage.getItem(STORAGE_KEYS.PACKAGES)) {
+        this.set(STORAGE_KEYS.PACKAGES, DEFAULT_PACKAGES);
+        this.set(STORAGE_KEYS.DELETED_PACKAGES, []);
+      }
+      if (!preserveAdminConfig || !localStorage.getItem(STORAGE_KEYS.OFFERS)) {
+        this.set(STORAGE_KEYS.OFFERS, DEFAULT_OFFERS);
+      }
+      if (!preserveAdminConfig || !localStorage.getItem(STORAGE_KEYS.HOLIDAYS)) {
+        const defaultHols: Holiday[] = [
+          { id: 'hol-1', date: '2026-10-02', description: 'Gandhi Jayanti', created_at: '2026-01-01T00:00:00Z' },
+          { id: 'hol-2', date: '2026-10-20', description: 'Ayudha Pooja / Vijayadashami', created_at: '2026-01-01T00:00:00Z' },
+          { id: 'hol-3', date: '2026-11-01', description: 'Kannada Rajyotsava', created_at: '2026-01-01T00:00:00Z' },
+          { id: 'hol-4', date: '2026-11-08', description: 'Deepavali', created_at: '2026-01-01T00:00:00Z' },
+        ];
+        this.set(STORAGE_KEYS.HOLIDAYS, defaultHols);
+      }
+
+      // Reset operational records
       this.set(STORAGE_KEYS.VEHICLES, []);
       this.set(STORAGE_KEYS.DELETED_VEHICLES, []);
       this.set(STORAGE_KEYS.INSTRUCTORS, []);
@@ -1095,14 +1182,7 @@ class DriveDeskStorage {
       this.set(STORAGE_KEYS.EXPENSES, []);
       this.set(STORAGE_KEYS.NOTES, []);
       this.set(STORAGE_KEYS.ENQUIRIES, []);
-
-      const defaultHols: Holiday[] = [
-        { id: 'hol-1', date: '2026-10-02', description: 'Gandhi Jayanti', created_at: '2026-01-01T00:00:00Z' },
-        { id: 'hol-2', date: '2026-10-20', description: 'Ayudha Pooja / Vijayadashami', created_at: '2026-01-01T00:00:00Z' },
-        { id: 'hol-3', date: '2026-11-01', description: 'Kannada Rajyotsava', created_at: '2026-01-01T00:00:00Z' },
-        { id: 'hol-4', date: '2026-11-08', description: 'Deepavali', created_at: '2026-01-01T00:00:00Z' },
-      ];
-      this.set(STORAGE_KEYS.HOLIDAYS, defaultHols);
+      this.set(STORAGE_KEYS.RENEWAL_CASES, []);
 
       const initialActivity: ActivityLogItem[] = [
         {
@@ -1112,7 +1192,9 @@ class DriveDeskStorage {
           table_name: 'system',
           record_id: 'seed-0',
           action: 'INSERT',
-          details: 'Initialized Gem Driving School database',
+          details: preserveAdminConfig
+            ? 'Operational reset completed (Admin configuration preserved)'
+            : 'Initialized Gem Driving School database',
           created_at: new Date().toISOString(),
         },
       ];
@@ -1121,10 +1203,18 @@ class DriveDeskStorage {
     }
   }
 
-  // Clear all operational records to return to a 100% clean slate
+  // Clear local operational records when signing out without affecting cloud database
+  clearLocalOperationalCache() {
+    this.ensureInitialized(true, true);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+  }
+
+  // Clear operational records locally while preserving Admin configuration
   clearAllData() {
-    this.ensureInitialized(true);
-    this.clearAllDataAsync();
+    this.ensureInitialized(true, true);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('storage'));
       window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
@@ -1132,32 +1222,31 @@ class DriveDeskStorage {
   }
 
   async clearAllDataAsync(): Promise<void> {
-    this.ensureInitialized(true);
+    this.ensureInitialized(true, true);
 
     if (supabase) {
       try {
         const adminId = this.activeSchoolAdminId || this.activeUserId;
-        const purgeTable = async (table: string) => {
-          try {
-            if (adminId) {
+        if (adminId) {
+          const purgeTable = async (table: string) => {
+            try {
               await supabase!.from(table).delete().eq('admin_id', adminId);
-            } else {
-              await supabase!.from(table).delete().neq('id', '00000000-0000-0000-0000-000000000000');
+            } catch (e) {
+              console.warn(`Failed to purge cloud table ${table}:`, e);
             }
-          } catch (e) {
-            console.warn(`Failed to purge cloud table ${table}:`, e);
-          }
-        };
+          };
 
-        // Purge child tables first to respect foreign key constraints
-        await purgeTable('payments');
-        await purgeTable('appointments');
-        await purgeTable('rto_tracking');
-        await purgeTable('candidate_notes');
-        await purgeTable('enrollments');
-        await purgeTable('candidates');
-        await purgeTable('expenses');
-        await purgeTable('enquiries');
+          // Purge operational child tables first to respect foreign key constraints (Admin config preserved)
+          await purgeTable('payments');
+          await purgeTable('appointments');
+          await purgeTable('rto_tracking');
+          await purgeTable('candidate_notes');
+          await purgeTable('renewal_cases');
+          await purgeTable('enrollments');
+          await purgeTable('candidates');
+          await purgeTable('expenses');
+          await purgeTable('enquiries');
+        }
       } catch (err) {
         console.warn('Error purging cloud database:', err);
       }
@@ -1180,7 +1269,9 @@ class DriveDeskStorage {
     const seed = generateSeedCandidatesAndData();
     this.set(STORAGE_KEYS.PACKAGES, DEFAULT_PACKAGES);
     this.set(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+    this.set(STORAGE_KEYS.OFFERS, DEFAULT_OFFERS);
     this.set(STORAGE_KEYS.LANDING_CONFIG, DEFAULT_LANDING_CONFIG);
+    this.set(STORAGE_KEYS.RENEWAL_CASES, []);
     this.set(STORAGE_KEYS.VEHICLES, DEFAULT_VEHICLES);
     this.set(STORAGE_KEYS.INSTRUCTORS, DEFAULT_INSTRUCTORS);
     this.set(STORAGE_KEYS.CANDIDATES, seed.candidates);
@@ -1248,6 +1339,7 @@ class DriveDeskStorage {
   getLandingConfig(): LandingPageConfig {
     const stored = this.get<LandingPageConfig | null>(STORAGE_KEYS.LANDING_CONFIG, null);
     const activePackages = this.getPackages(true);
+    const allOffers = this.getOffers(false);
 
     // Auto-sync showcase courses from active admin packages:
     const storedCourses = stored?.courses || [];
@@ -1269,12 +1361,14 @@ class DriveDeskStorage {
       return {
         ...DEFAULT_LANDING_CONFIG,
         courses,
+        offers: allOffers,
       };
     }
     return {
       ...DEFAULT_LANDING_CONFIG,
       ...stored,
       courses,
+      offers: allOffers,
       sections: {
         ...DEFAULT_LANDING_CONFIG.sections,
         ...(stored.sections || {}),
@@ -1288,6 +1382,9 @@ class DriveDeskStorage {
 
   saveLandingConfig(config: LandingPageConfig, role: UserRole = 'admin'): LandingPageConfig {
     this.set(STORAGE_KEYS.LANDING_CONFIG, config);
+    if (config.offers && Array.isArray(config.offers)) {
+      this.saveOffers(config.offers, role, false);
+    }
     this.logActivity(
       'UPDATE',
       'settings',
@@ -1315,6 +1412,195 @@ class DriveDeskStorage {
     return config;
   }
 
+  // --- OFFERS CMS & BUSINESS LOGIC ---
+  getOffers(onlyPublished = false): LandingOfferConfig[] {
+    const stored = this.get<LandingOfferConfig[] | null>(STORAGE_KEYS.OFFERS, null);
+    let list: LandingOfferConfig[];
+    if (!stored || stored.length === 0) {
+      list = DEFAULT_OFFERS.map((o) => ({ ...o }));
+      this.set(STORAGE_KEYS.OFFERS, list);
+    } else {
+      // Ensure any newly introduced default offers are available without overwriting edited ones
+      const map = new Map<string, LandingOfferConfig>();
+      stored.forEach((o) => map.set(o.id, o));
+      let added = false;
+      DEFAULT_OFFERS.forEach((def) => {
+        const exists = Array.from(map.values()).some((o) => o.id === def.id || o.slug === def.slug);
+        if (!exists) {
+          map.set(def.id, { ...def });
+          added = true;
+        }
+      });
+      list = Array.from(map.values());
+      if (added) {
+        this.set(STORAGE_KEYS.OFFERS, list);
+      }
+    }
+
+    if (onlyPublished) {
+      return list.filter((o) => o.status === 'published');
+    }
+    return list;
+  }
+
+  getPublishedOffers(): LandingOfferConfig[] {
+    return this.getOffers(true);
+  }
+
+  getOfferBySlugOrId(slugOrId?: string | null, onlyPublished = false): LandingOfferConfig | undefined {
+    if (!slugOrId) return undefined;
+    const key = slugOrId.trim().toLowerCase();
+    const list = this.getOffers(onlyPublished);
+    return list.find((o) => o.id.toLowerCase() === key || o.slug.toLowerCase() === key);
+  }
+
+  isOfferEligibleForPackage(offer: LandingOfferConfig | undefined | null, packageId?: string | null): boolean {
+    if (!offer) return false;
+    if (!offer.applicable_package_ids || offer.applicable_package_ids.length === 0) {
+      return true;
+    }
+    if (!packageId) return true;
+    return offer.applicable_package_ids.includes(packageId);
+  }
+
+  saveOffers(offers: LandingOfferConfig[], role: UserRole = 'admin', dispatch = true): LandingOfferConfig[] {
+    const now = new Date().toISOString();
+    const normalized = offers.map((o) => ({
+      ...o,
+      updated_at: o.updated_at || now,
+      created_at: o.created_at || now,
+    }));
+    this.set(STORAGE_KEYS.OFFERS, normalized);
+
+    const storedConfig = this.get<LandingPageConfig | null>(STORAGE_KEYS.LANDING_CONFIG, null);
+    if (storedConfig) {
+      this.set(STORAGE_KEYS.LANDING_CONFIG, { ...storedConfig, offers: normalized });
+    }
+
+    if (supabase && this.activeUserId) {
+      normalized.forEach((offer) => {
+        this.syncToCloud('offers', 'upsert', offer);
+      });
+    }
+
+    if (dispatch && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+    return normalized;
+  }
+
+  updateOffer(
+    id: string,
+    updates: Partial<LandingOfferConfig>,
+    role: UserRole = 'admin'
+  ): LandingOfferConfig {
+    const list = this.getOffers(false);
+    const idx = list.findIndex((o) => o.id === id);
+    if (idx === -1) throw new Error('Offer not found');
+
+    const old = list[idx];
+    const nextBenefitType = updates.benefit_type ?? old.benefit_type;
+    const nextDiscountAmount = updates.discount_amount !== undefined ? updates.discount_amount : old.discount_amount;
+    const nextStatus = updates.status ?? old.status;
+
+    if (
+      nextStatus === 'published' &&
+      nextBenefitType === 'fixed_discount' &&
+      (!nextDiscountAmount || Number(nextDiscountAmount) <= 0)
+    ) {
+      throw new Error('Please enter a fixed discount amount (> ₹0) before publishing "Join With a Friend or Family Member".');
+    }
+
+    const updated: LandingOfferConfig = {
+      ...old,
+      ...updates,
+      updated_at: new Date().toISOString(),
+    };
+    list[idx] = updated;
+    this.saveOffers(list, role, false);
+
+    this.logActivity(
+      'UPDATE',
+      'offers',
+      id,
+      `Updated offer "${updated.title}" (${updated.status})`,
+      old,
+      updated,
+      role
+    );
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+    return updated;
+  }
+
+  calculateOfferPricing(params: {
+    offer?: LandingOfferConfig | null;
+    originalFee: number;
+    eligibilityConfirmed?: boolean;
+    hasLinkedPartner?: boolean;
+  }): {
+    originalFee: number;
+    discountAmount: number;
+    agreedFee: number;
+    paymentPlan: 'full' | 'two_installments';
+    pendingFriendDiscount: number;
+    scheduleChangeAllowed: boolean;
+    everydayRouteAllowed: boolean;
+  } {
+    const originalFee = Math.max(0, Number(params.originalFee) || 0);
+    const offer = params.offer;
+    if (!offer) {
+      return {
+        originalFee,
+        discountAmount: 0,
+        agreedFee: originalFee,
+        paymentPlan: 'full',
+        pendingFriendDiscount: 0,
+        scheduleChangeAllowed: false,
+        everydayRouteAllowed: false,
+      };
+    }
+
+    let discountAmount = 0;
+    let paymentPlan: 'full' | 'two_installments' = 'full';
+    let pendingFriendDiscount = 0;
+    let scheduleChangeAllowed = false;
+    let everydayRouteAllowed = false;
+
+    if (offer.benefit_type === 'percentage_discount') {
+      if (params.eligibilityConfirmed !== false && (offer.discount_percent || 0) > 0) {
+        discountAmount = Math.round((originalFee * (offer.discount_percent || 0)) / 100);
+      }
+    } else if (offer.benefit_type === 'fixed_discount') {
+      const fixed = Math.max(0, Number(offer.discount_amount) || 0);
+      pendingFriendDiscount = fixed;
+      if (params.hasLinkedPartner && fixed > 0) {
+        discountAmount = fixed;
+      }
+    } else if (offer.benefit_type === 'installment_plan') {
+      paymentPlan = 'two_installments';
+    } else if (offer.benefit_type === 'schedule_change') {
+      scheduleChangeAllowed = true;
+    } else if (offer.benefit_type === 'route_practice') {
+      everydayRouteAllowed = true;
+    }
+
+    const agreedFee = Math.max(0, originalFee - discountAmount);
+    return {
+      originalFee,
+      discountAmount,
+      agreedFee,
+      paymentPlan,
+      pendingFriendDiscount,
+      scheduleChangeAllowed,
+      everydayRouteAllowed,
+    };
+  }
+
   resetAllData() {
     this.clearAllData();
   }
@@ -1339,6 +1625,73 @@ class DriveDeskStorage {
   }
 
   // --- CLOUD SYNC ENGINE (Supabase Direct Persistence for Admin & Staff) ---
+  private mergeByTimestamp<T extends { id: string; updated_at?: string; created_at?: string }>(
+    cloudItems: T[],
+    localItems: T[]
+  ): T[] {
+    const map = new Map<string, T>();
+    (cloudItems || []).forEach((item) => {
+      if (item && item.id) map.set(item.id, item);
+    });
+    (localItems || []).forEach((loc) => {
+      if (!loc || !loc.id) return;
+      const cloud = map.get(loc.id);
+      if (!cloud) {
+        map.set(loc.id, loc);
+      } else {
+        const cloudTime = new Date(cloud.updated_at || cloud.created_at || 0).getTime();
+        const localTime = new Date(loc.updated_at || loc.created_at || 0).getTime();
+        if (localTime >= cloudTime) {
+          map.set(loc.id, loc);
+        }
+      }
+    });
+    return Array.from(map.values());
+  }
+
+  public async syncPublicCatalogFromCloud(): Promise<void> {
+    if (!supabase) return;
+    try {
+      const [pkgRes, offerRes] = await Promise.all([
+        supabase
+          .from('packages')
+          .select('*')
+          .eq('is_active', true)
+          .then((r) => r?.data || [], () => []),
+        supabase
+          .from('offers')
+          .select('*')
+          .eq('status', 'published')
+          .then((r) => r?.data || [], () => []),
+      ]);
+
+      let changed = false;
+      if (Array.isArray(pkgRes) && pkgRes.length > 0) {
+        const deletedPkgIds = this.getDeletedPackageIds();
+        const localPkgs = this.get<Package[]>(STORAGE_KEYS.PACKAGES, []);
+        const mergedPkgs = this.mergeByTimestamp<Package>(pkgRes, localPkgs).filter(
+          (p) => !deletedPkgIds.includes(p.id)
+        );
+        this.set(STORAGE_KEYS.PACKAGES, mergedPkgs);
+        changed = true;
+      }
+
+      if (Array.isArray(offerRes) && offerRes.length > 0) {
+        const localOffers = this.getOffers(false);
+        const mergedOffers = this.mergeByTimestamp<LandingOfferConfig>(offerRes, localOffers);
+        this.set(STORAGE_KEYS.OFFERS, mergedOffers);
+        changed = true;
+      }
+
+      if (changed && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('storage'));
+        window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+      }
+    } catch (err) {
+      console.warn('Public catalog sync warning:', err);
+    }
+  }
+
   public async syncToCloud(
     table: string,
     action: 'insert' | 'update' | 'upsert' | 'delete',
@@ -1351,32 +1704,53 @@ class DriveDeskStorage {
         ? sanitizePayload(table, payload, this.activeUserId, this.activeSchoolAdminId)
         : undefined;
 
-      if (action === 'insert' && cleanPayload) {
-        let { error } = await supabase.from(table).upsert([cleanPayload]);
-        if (error && table === 'expenses' && error.message?.includes('instructor_id')) {
-          const fallbackPayload = { ...cleanPayload };
-          delete fallbackPayload.instructor_id;
-          const retry = await supabase.from(table).upsert([fallbackPayload]);
-          error = retry.error;
+      // Retry helper if Supabase schema hasn't run optional column migrations yet
+      const executeWithColumnFallback = async (
+        runOp: (body: any) => PromiseLike<{ error: any }>,
+        body: any
+      ) => {
+        let current = { ...body };
+        let res = await runOp(current);
+        let attempts = 0;
+        while (res.error && attempts < 10) {
+          const msg: string = res.error.message || '';
+          const match =
+            msg.match(/Could not find the '([^']+)' column/i) ||
+            msg.match(/column "([^"]+)" of relation/i);
+          if (match && match[1] && match[1] in current) {
+            delete current[match[1]];
+            attempts++;
+            res = await runOp(current);
+          } else {
+            break;
+          }
         }
+        return res;
+      };
+
+      if (action === 'insert' && cleanPayload) {
+        const { error } = await executeWithColumnFallback(
+          (b) => supabase!.from(table).upsert([b]),
+          cleanPayload
+        );
         if (error) {
           console.warn(`Supabase cloud insert warning (${table}):`, error.message);
           return { success: false, error: error.message };
         }
       } else if (action === 'update' && id && cleanPayload) {
-        let { error } = await supabase.from(table).update(cleanPayload).eq('id', id);
-        if (error && table === 'expenses' && error.message?.includes('instructor_id')) {
-          const fallbackPayload = { ...cleanPayload };
-          delete fallbackPayload.instructor_id;
-          const retry = await supabase.from(table).update(fallbackPayload).eq('id', id);
-          error = retry.error;
-        }
+        const { error } = await executeWithColumnFallback(
+          (b) => supabase!.from(table).update(b).eq('id', id),
+          cleanPayload
+        );
         if (error) {
           console.warn(`Supabase cloud update warning (${table}):`, error.message);
           return { success: false, error: error.message };
         }
       } else if (action === 'upsert' && cleanPayload) {
-        const { error } = await supabase.from(table).upsert([cleanPayload]);
+        const { error } = await executeWithColumnFallback(
+          (b) => supabase!.from(table).upsert([b]),
+          cleanPayload
+        );
         if (error) {
           console.warn(`Supabase cloud upsert warning (${table}):`, error.message);
           return { success: false, error: error.message };
@@ -1419,20 +1793,23 @@ class DriveDeskStorage {
         }
       };
 
-      const [cands, enrs, pays, apps, vehs, insts, exps, pkgs, sett, notes, rto, enqs] = await Promise.all([
-        queryTable('candidates', true),
-        queryTable('enrollments'),
-        queryTable('payments'),
-        queryTable('appointments', true),
-        queryTable('vehicles'),
-        queryTable('instructors'),
-        queryTable('expenses'),
-        queryTable('packages'),
-        supabase.from('settings').select('*').maybeSingle().then((r) => r?.data || null, () => null),
-        queryTable('candidate_notes'),
-        queryTable('rto_tracking'),
-        queryTable('enquiries'),
-      ]);
+      const [cands, enrs, pays, apps, vehs, insts, exps, pkgs, sett, notes, rto, enqs, cloudOffers, cloudRenewals] =
+        await Promise.all([
+          queryTable('candidates', true),
+          queryTable('enrollments'),
+          queryTable('payments'),
+          queryTable('appointments', true),
+          queryTable('vehicles'),
+          queryTable('instructors'),
+          queryTable('expenses'),
+          queryTable('packages'),
+          supabase.from('settings').select('*').maybeSingle().then((r) => r?.data || null, () => null),
+          queryTable('candidate_notes'),
+          queryTable('rto_tracking'),
+          queryTable('enquiries'),
+          queryTable('offers'),
+          queryTable('renewal_cases'),
+        ]);
 
       // Manage Packages synchronization and initial seed
       let finalPackages: Package[] = [];
@@ -1459,6 +1836,11 @@ class DriveDeskStorage {
       }
 
       this.set(STORAGE_KEYS.PACKAGES, finalPackages);
+
+      // Sync Offers (timestamp merge preserving local CMS edits & defaults)
+      const localOffers = this.getOffers(false);
+      const mergedOffers = this.mergeByTimestamp<LandingOfferConfig>(cloudOffers || [], localOffers);
+      this.set(STORAGE_KEYS.OFFERS, mergedOffers);
 
       // Seed Settings if empty in cloud
       if (!sett) {
@@ -1562,75 +1944,40 @@ class DriveDeskStorage {
         };
       });
 
-      // Preserve any local records that were created and not yet fetched
       for (const loc of existingLocalRTO) {
         if (!hydratedRTO.some((r) => r.id === loc.id)) {
           hydratedRTO.push(loc);
         }
       }
 
-      // Direct cloud hydration - guarantees exact sync across all devices and incognito
+      // Timestamp-based merging for operational records (preserves latest edits across refreshes/devices)
       const deletedCandIds = this.getDeletedCandidateIds();
       const existingLocalCands = this.get<Candidate[]>(STORAGE_KEYS.CANDIDATES, []);
-      const activeCands = (cands || []).filter(
-        (c: any) => !c.deleted_at && !deletedCandIds.includes(c.id)
-      );
-      // Merge local candidates that were created locally and not yet fetched from cloud
-      for (const loc of existingLocalCands) {
-        if (!loc.deleted_at && !deletedCandIds.includes(loc.id) && !activeCands.some((c: any) => c.id === loc.id)) {
-          activeCands.push(loc);
-        }
-      }
+      const activeCands = this.mergeByTimestamp<Candidate>(
+        (cands || []).filter((c: any) => !c.deleted_at),
+        existingLocalCands.filter((c) => !c.deleted_at)
+      ).filter((c) => !deletedCandIds.includes(c.id));
 
       const existingLocalEnrs = this.get<Enrollment[]>(STORAGE_KEYS.ENROLLMENTS, []);
-      const finalEnrs = [...(enrs || [])];
-      for (const loc of existingLocalEnrs) {
-        if (!finalEnrs.some((e: any) => e.id === loc.id)) {
-          finalEnrs.push(loc);
-        }
-      }
+      const finalEnrs = this.mergeByTimestamp<Enrollment>(enrs || [], existingLocalEnrs);
 
       const existingLocalPays = this.get<Payment[]>(STORAGE_KEYS.PAYMENTS, []);
-      const finalPays = [...(pays || [])];
-      for (const loc of existingLocalPays) {
-        if (!finalPays.some((p: any) => p.id === loc.id)) {
-          finalPays.push(loc);
-        }
-      }
+      const finalPays = this.mergeByTimestamp<Payment>(pays || [], existingLocalPays);
 
       const existingLocalApps = this.get<Appointment[]>(STORAGE_KEYS.APPOINTMENTS, []);
-      const finalApps = (apps || []).filter((a: any) => !a.deleted_at);
-      for (const loc of existingLocalApps) {
-        if (!loc.deleted_at && !finalApps.some((a: any) => a.id === loc.id)) {
-          finalApps.push(loc);
-        }
-      }
+      const finalApps = this.mergeByTimestamp<Appointment>(
+        (apps || []).filter((a: any) => !a.deleted_at),
+        existingLocalApps.filter((a) => !a.deleted_at)
+      );
 
       const existingLocalExps = this.get<Expense[]>(STORAGE_KEYS.EXPENSES, []);
-      const finalExps = [...(exps || [])];
-      for (const loc of existingLocalExps) {
-        if (!finalExps.some((e: any) => e.id === loc.id)) {
-          finalExps.push(loc);
-        }
-      }
+      const finalExps = this.mergeByTimestamp<Expense>(exps || [], existingLocalExps);
 
-      // Enquiries smart merge with timestamp priority (never revert newer local status)
       const existingLocalEnqs = this.get<Enquiry[]>(STORAGE_KEYS.ENQUIRIES, []);
-      const enqMap = new Map<string, Enquiry>();
-      (enqs || []).forEach((cEnq: any) => enqMap.set(cEnq.id, cEnq));
-      existingLocalEnqs.forEach((lEnq: Enquiry) => {
-        const cloudEnq = enqMap.get(lEnq.id);
-        if (!cloudEnq) {
-          enqMap.set(lEnq.id, lEnq);
-        } else {
-          const cloudTime = new Date(cloudEnq.updated_at || cloudEnq.created_at || 0).getTime();
-          const localTime = new Date(lEnq.updated_at || lEnq.created_at || 0).getTime();
-          if (localTime >= cloudTime) {
-            enqMap.set(lEnq.id, lEnq);
-          }
-        }
-      });
-      const finalEnqs = Array.from(enqMap.values());
+      const finalEnqs = this.mergeByTimestamp<Enquiry>(enqs || [], existingLocalEnqs);
+
+      const existingLocalRenewals = this.get<RenewalCase[]>(STORAGE_KEYS.RENEWAL_CASES, []);
+      const finalRenewals = this.mergeByTimestamp<RenewalCase>(cloudRenewals || [], existingLocalRenewals);
 
       this.set(STORAGE_KEYS.CANDIDATES, activeCands);
       this.set(STORAGE_KEYS.ENROLLMENTS, finalEnrs);
@@ -1642,6 +1989,7 @@ class DriveDeskStorage {
       this.set(STORAGE_KEYS.NOTES, notes || []);
       this.set(STORAGE_KEYS.RTO, hydratedRTO);
       this.set(STORAGE_KEYS.ENQUIRIES, finalEnqs);
+      this.set(STORAGE_KEYS.RENEWAL_CASES, finalRenewals);
 
       window.dispatchEvent(new Event('storage'));
       window.dispatchEvent(new Event('drivedesk_sync_complete'));
@@ -1840,6 +2188,11 @@ class DriveDeskStorage {
   }
 
   // --- ENQUIRIES / LEADS (STAGE 2) ---
+  isRenewalEnquiry(enquiry?: Partial<Enquiry> | null): boolean {
+    if (!enquiry) return false;
+    return enquiry.service_type === 'licence_renewal' || isRenewalCourseText(enquiry.course_interest);
+  }
+
   getEnquiries(statusFilter?: EnquiryStatus): Enquiry[] {
     const list = this.get<Enquiry[]>(STORAGE_KEYS.ENQUIRIES, []);
     const sorted = [...list].sort(
@@ -1855,20 +2208,74 @@ class DriveDeskStorage {
   addEnquiry(data: {
     full_name: string;
     phone: string;
-    course_interest: string;
+    course_interest?: string;
+    service_type?: EnquiryServiceType;
+    package_id?: string | null;
+    licence_expiry_date?: string | null;
+    expiry_unknown?: boolean;
+    source?: AttributionSource | null;
+    campaign?: string | null;
+    offer_id?: string | null;
+    offer_slug?: string | null;
+    offer_title?: string | null;
     message?: string;
+    notes?: string;
+    isPortalEntry?: boolean;
   }): Enquiry {
     const enquiries = this.get<Enquiry[]>(STORAGE_KEYS.ENQUIRIES, []);
     const now = new Date().toISOString();
+    const isRenewal =
+      data.service_type === 'licence_renewal' ||
+      (!data.service_type && isRenewalCourseText(data.course_interest));
+
+    const service_type: EnquiryServiceType = isRenewal ? 'licence_renewal' : 'training';
+    const courseInterest = isRenewal
+      ? (data.course_interest?.trim() || 'Licence Renewal Assistance')
+      : (data.course_interest?.trim() || 'Four-Wheeler Comprehensive');
+
+    // Resolve attribution source (public submissions default to 'direct' when no ?source param; portal entries require/use selected source)
+    const rawSource = data.source !== undefined ? data.source : (data.isPortalEntry ? 'phone' : 'direct');
+    const source = normalizeSource(rawSource);
+    const campaign = data.campaign?.trim() || null;
+
+    // Validate offers on training enquiries (public form MUST only attach published & eligible offers)
+    let resolvedOfferId: string | null = null;
+    let resolvedOfferSlug: string | null = null;
+    let resolvedOfferTitle: string | null = null;
+
+    if (!isRenewal && (data.offer_id || data.offer_slug)) {
+      const offer = this.getOfferBySlugOrId(data.offer_id || data.offer_slug, !data.isPortalEntry);
+      if (offer && this.isOfferEligibleForPackage(offer, data.package_id)) {
+        // Also for fixed_discount, only allow public selection if published & discount_amount > 0
+        if (offer.benefit_type !== 'fixed_discount' || (offer.discount_amount && offer.discount_amount > 0)) {
+          resolvedOfferId = offer.id;
+          resolvedOfferSlug = offer.slug;
+          resolvedOfferTitle = data.offer_title || offer.title;
+        }
+      }
+    }
+
     const newEnquiry: Enquiry = {
       id: generateUUID(),
       full_name: data.full_name.trim(),
       phone: data.phone.trim(),
-      course_interest: data.course_interest,
+      course_interest: courseInterest,
+      service_type,
+      package_id: isRenewal ? null : (data.package_id || null),
+      licence_expiry_date: isRenewal ? (data.licence_expiry_date || null) : null,
+      expiry_unknown: isRenewal ? Boolean(data.expiry_unknown || !data.licence_expiry_date) : false,
+      source,
+      campaign,
+      offer_id: resolvedOfferId,
+      offer_slug: resolvedOfferSlug,
+      offer_title: resolvedOfferTitle,
+      contacted_at: null,
+      converted_at: null,
+      renewal_case_id: null,
       message: data.message?.trim() || '',
       status: 'new',
       admin_id: this.activeSchoolAdminId || undefined,
-      notes: '',
+      notes: data.notes?.trim() || '',
       created_at: now,
       updated_at: now,
     };
@@ -1879,13 +2286,21 @@ class DriveDeskStorage {
       'INSERT',
       'enquiries',
       newEnquiry.id,
-      `New lead enquiry from ${newEnquiry.full_name} (${newEnquiry.phone}) for ${newEnquiry.course_interest}`
+      `New ${isRenewal ? 'Licence Renewal' : 'training'} enquiry from ${newEnquiry.full_name} (${newEnquiry.phone}) [${source}${campaign ? ` / ${campaign}` : ''}]`
     );
 
-    // Sync to Supabase cloud
-    this.syncToCloud('enquiries', 'insert', newEnquiry);
+    // Sync to Supabase cloud (authenticated vs public anon insert)
     if (supabase) {
-      supabase.from('enquiries').insert([newEnquiry]).then(() => {});
+      if (this.activeUserId) {
+        this.syncToCloud('enquiries', 'insert', newEnquiry);
+      } else {
+        const cleanAnonPayload = sanitizePayload('enquiries', newEnquiry, null, null);
+        supabase.from('enquiries').insert([cleanAnonPayload]).then(({ error }) => {
+          if (error) {
+            console.warn('Public enquiry cloud insert warning:', error.message);
+          }
+        });
+      }
     }
 
     if (typeof window !== 'undefined') {
@@ -1908,9 +2323,17 @@ class DriveDeskStorage {
 
     const old = enquiries[idx];
     const now = new Date().toISOString();
+    const preservedContactedAt =
+      status === 'contacted'
+        ? (old.contacted_at || now)
+        : (old.contacted_at || (old.status === 'contacted' ? old.updated_at || now : null));
+    const convertedAt = status === 'converted' ? (old.converted_at || now) : old.converted_at || null;
+
     enquiries[idx] = {
       ...old,
       status,
+      contacted_at: preservedContactedAt,
+      converted_at: convertedAt,
       notes: notes !== undefined ? notes : old.notes,
       updated_at: now,
     };
@@ -1952,15 +2375,256 @@ class DriveDeskStorage {
     }
   }
 
-  convertEnquiryToCandidate(id: string, role: UserRole = 'admin'): Candidate {
-    const enquiry = this.getEnquiryById(id);
+  // --- LICENCE RENEWAL CASES ---
+  getRenewalCases(): RenewalCase[] {
+    const list = this.get<RenewalCase[]>(STORAGE_KEYS.RENEWAL_CASES, []);
+    return [...list].sort(
+      (a, b) => new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime()
+    );
+  }
+
+  getRenewalCaseById(id: string): RenewalCase | undefined {
+    return this.getRenewalCases().find((c) => c.id === id);
+  }
+
+  getRenewalCaseByEnquiryId(enquiryId: string): RenewalCase | undefined {
+    return this.getRenewalCases().find((c) => c.enquiry_id === enquiryId);
+  }
+
+  startRenewalFromEnquiry(enquiryId: string, role: UserRole = 'admin'): RenewalCase {
+    const enquiry = this.getEnquiryById(enquiryId);
     if (!enquiry) throw new Error('Enquiry not found');
 
-    const today = new Date().toISOString().split('T')[0];
-    const packages = this.getPackages(true);
-    const courseInterest = (enquiry.course_interest || '').trim();
+    const cases = this.get<RenewalCase[]>(STORAGE_KEYS.RENEWAL_CASES, []);
+    const existing = cases.find(
+      (c) => c.enquiry_id === enquiryId || (enquiry.renewal_case_id && c.id === enquiry.renewal_case_id)
+    );
+    if (existing) {
+      // Idempotent: ensure enquiry points to existing case and return it without creating duplicate
+      if (enquiry.renewal_case_id !== existing.id) {
+        const enquiries = this.get<Enquiry[]>(STORAGE_KEYS.ENQUIRIES, []);
+        const idx = enquiries.findIndex((e) => e.id === enquiryId);
+        if (idx !== -1) {
+          enquiries[idx] = { ...enquiries[idx], renewal_case_id: existing.id, updated_at: new Date().toISOString() };
+          this.set(STORAGE_KEYS.ENQUIRIES, enquiries);
+          this.syncToCloud('enquiries', 'update', enquiries[idx], enquiryId);
+        }
+      }
+      return existing;
+    }
 
-    // Smart matching against active packages:
+    const now = new Date().toISOString();
+    const hasContact = Boolean(enquiry.contacted_at || enquiry.status === 'contacted');
+    const newCase: RenewalCase = {
+      id: generateUUID(),
+      enquiry_id: enquiry.id,
+      full_name: enquiry.full_name,
+      phone: enquiry.phone,
+      licence_number: '',
+      licence_expiry_date: enquiry.licence_expiry_date || null,
+      expiry_unknown: Boolean(enquiry.expiry_unknown || !enquiry.licence_expiry_date),
+      follow_up_status: hasContact ? 'contacted' : 'pending',
+      notes: [enquiry.message, enquiry.notes].filter(Boolean).join(' | '),
+      reminder_days_before: 30,
+      last_completed_at: null,
+      history: [],
+      source: enquiry.source || 'unknown',
+      campaign: enquiry.campaign || null,
+      admin_id: this.activeSchoolAdminId || undefined,
+      created_at: now,
+      updated_at: now,
+    };
+
+    cases.unshift(newCase);
+    this.set(STORAGE_KEYS.RENEWAL_CASES, cases);
+
+    // Link enquiry -> renewal_case_id and mark contacted if still 'new' (never create training enrollment or fee balance)
+    const enquiries = this.get<Enquiry[]>(STORAGE_KEYS.ENQUIRIES, []);
+    const eIdx = enquiries.findIndex((e) => e.id === enquiry.id);
+    if (eIdx !== -1) {
+      enquiries[eIdx] = {
+        ...enquiries[eIdx],
+        renewal_case_id: newCase.id,
+        status: enquiries[eIdx].status === 'new' ? 'contacted' : enquiries[eIdx].status,
+        contacted_at: enquiries[eIdx].contacted_at || now,
+        updated_at: now,
+      };
+      this.set(STORAGE_KEYS.ENQUIRIES, enquiries);
+      this.syncToCloud('enquiries', 'update', enquiries[eIdx], enquiry.id);
+    }
+
+    this.logActivity(
+      'INSERT',
+      'renewal_cases',
+      newCase.id,
+      `Started licence renewal case for ${newCase.full_name} (${newCase.phone})`,
+      undefined,
+      newCase,
+      role
+    );
+    this.syncToCloud('renewal_cases', 'insert', newCase);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+
+    return newCase;
+  }
+
+  updateRenewalCase(
+    id: string,
+    updates: Partial<RenewalCase>,
+    role: UserRole = 'admin'
+  ): RenewalCase {
+    const cases = this.get<RenewalCase[]>(STORAGE_KEYS.RENEWAL_CASES, []);
+    const idx = cases.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error('Renewal case not found');
+
+    const old = cases[idx];
+    const nextExpiry = updates.licence_expiry_date !== undefined ? updates.licence_expiry_date : old.licence_expiry_date;
+    const nextUnknown =
+      updates.expiry_unknown !== undefined
+        ? updates.expiry_unknown
+        : !nextExpiry;
+
+    const updated: RenewalCase = {
+      ...old,
+      ...updates,
+      licence_expiry_date: nextUnknown ? null : (nextExpiry || null),
+      expiry_unknown: nextUnknown,
+      updated_at: new Date().toISOString(),
+    };
+
+    cases[idx] = updated;
+    this.set(STORAGE_KEYS.RENEWAL_CASES, cases);
+    this.logActivity(
+      'UPDATE',
+      'renewal_cases',
+      id,
+      `Updated renewal case for ${updated.full_name} (${updated.follow_up_status})`,
+      old,
+      updated,
+      role
+    );
+    this.syncToCloud('renewal_cases', 'update', updated, id);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+
+    return updated;
+  }
+
+  completeRenewalCase(
+    id: string,
+    params: {
+      completionDate: string;
+      newExpiryDate: string;
+      licenceNumber?: string;
+      notes?: string;
+    },
+    role: UserRole = 'admin'
+  ): RenewalCase {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can mark a licence renewal complete.');
+    }
+    if (!params.completionDate || !params.newExpiryDate) {
+      throw new Error('Both completion date and new expiry date are required.');
+    }
+
+    const cases = this.get<RenewalCase[]>(STORAGE_KEYS.RENEWAL_CASES, []);
+    const idx = cases.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error('Renewal case not found');
+
+    const old = cases[idx];
+    const now = new Date().toISOString();
+    const historyEntry: RenewalHistoryEntry = {
+      id: generateUUID(),
+      previous_expiry_date: old.licence_expiry_date || null,
+      completed_date: params.completionDate,
+      new_expiry_date: params.newExpiryDate,
+      notes: params.notes || old.notes,
+      completed_by: this.activeUserId || 'Admin',
+      created_at: now,
+    };
+
+    const updated: RenewalCase = {
+      ...old,
+      licence_number: params.licenceNumber !== undefined ? params.licenceNumber : old.licence_number,
+      licence_expiry_date: params.newExpiryDate,
+      expiry_unknown: false,
+      follow_up_status: 'completed',
+      last_completed_at: params.completionDate,
+      notes: params.notes !== undefined ? params.notes : old.notes,
+      history: [...(old.history || []), historyEntry],
+      updated_at: now,
+    };
+
+    cases[idx] = updated;
+    this.set(STORAGE_KEYS.RENEWAL_CASES, cases);
+
+    this.logActivity(
+      'UPDATE',
+      'renewal_cases',
+      id,
+      `Completed licence renewal for ${updated.full_name}; new expiry ${params.newExpiryDate}`,
+      old,
+      updated,
+      role
+    );
+    this.syncToCloud('renewal_cases', 'update', updated, id);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+
+    return updated;
+  }
+
+  getDueRenewalCases(referenceDateStr?: string): Array<RenewalCase & { daysRemaining: number; isOverdue: boolean }> {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const now = new Date();
+    const todayStr =
+      referenceDateStr ||
+      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const todayMs = new Date(`${todayStr}T00:00:00Z`).getTime();
+
+    return this.getRenewalCases()
+      .filter((c) => !c.expiry_unknown && Boolean(c.licence_expiry_date))
+      .map((c) => {
+        const expMs = new Date(`${c.licence_expiry_date}T00:00:00Z`).getTime();
+        const daysRemaining = Math.round((expMs - todayMs) / 86400000);
+        return {
+          ...c,
+          daysRemaining,
+          isOverdue: daysRemaining < 0,
+        };
+      })
+      .filter((c) => c.daysRemaining <= (c.reminder_days_before || 30))
+      .sort((a, b) => a.daysRemaining - b.daysRemaining);
+  }
+
+  getUnknownExpiryRenewalCases(): RenewalCase[] {
+    return this.getRenewalCases().filter(
+      (c) => (c.expiry_unknown || !c.licence_expiry_date) && c.follow_up_status !== 'completed'
+    );
+  }
+
+  matchPackageForEnquiry(enquiry: Enquiry, overridePackageId?: string): Package {
+    const packages = this.getPackages(true);
+    if (overridePackageId) {
+      const explicit = packages.find((p) => p.id === overridePackageId);
+      if (explicit) return explicit;
+    }
+    if (enquiry.package_id) {
+      const byId = packages.find((p) => p.id === enquiry.package_id);
+      if (byId) return byId;
+    }
+
+    const courseInterest = (enquiry.course_interest || '').trim();
     let matchedPkg = packages.find(
       (p) => p.name.toLowerCase() === courseInterest.toLowerCase()
     );
@@ -1992,105 +2656,192 @@ class DriveDeskStorage {
       }
     }
 
-    if (!matchedPkg) {
-      matchedPkg = packages[0] || DEFAULT_PACKAGES[0];
+    return matchedPkg || packages[0] || DEFAULT_PACKAGES[0];
+  }
+
+  private buildConversionPayload(
+    enquiry: Enquiry,
+    options?: {
+      packageId?: string;
+      offerIdOrSlug?: string | null;
+      offerEligibilityConfirmed?: boolean;
+      dateOfBirth?: string;
+      linkedEnrollmentId?: string | null;
+      notes?: string;
+      source?: string;
+      campaign?: string;
     }
+  ) {
+    if (this.isRenewalEnquiry(enquiry)) {
+      throw new Error(
+        'Licence renewal enquiries cannot create a training enrolment or course fee balance. Use "Start Renewal" instead.'
+      );
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const matchedPkg = this.matchPackageForEnquiry(enquiry, options?.packageId);
+    const originalFee = matchedPkg.fee;
+
+    // Resolve offer: only apply published offers eligible for this package
+    const requestedOfferKey =
+      options?.offerIdOrSlug !== undefined
+        ? options.offerIdOrSlug
+        : (enquiry.offer_id || enquiry.offer_slug);
+    const candidateOffer = requestedOfferKey
+      ? this.getOfferBySlugOrId(requestedOfferKey, true)
+      : undefined;
+    const validOffer =
+      candidateOffer && this.isOfferEligibleForPackage(candidateOffer, matchedPkg.id)
+        ? candidateOffer
+        : undefined;
+
+    // Confirm eligibility for Birthday Month Offer
+    let eligibilityConfirmed = options?.offerEligibilityConfirmed;
+    if (validOffer?.benefit_type === 'percentage_discount') {
+      if (eligibilityConfirmed === undefined) {
+        if (options?.dateOfBirth) {
+          const birthMonth = new Date(options.dateOfBirth).getMonth();
+          const joinMonth = new Date(today).getMonth();
+          eligibilityConfirmed = birthMonth === joinMonth;
+        } else {
+          eligibilityConfirmed = true;
+        }
+      }
+    } else if (validOffer) {
+      eligibilityConfirmed = eligibilityConfirmed ?? true;
+    }
+
+    const pricing = this.calculateOfferPricing({
+      offer: validOffer,
+      originalFee,
+      eligibilityConfirmed,
+      hasLinkedPartner: Boolean(options?.linkedEnrollmentId),
+    });
+
+    const source = normalizeSource(options?.source || enquiry.source || 'unknown');
+    const campaign = options?.campaign !== undefined ? (options.campaign || null) : (enquiry.campaign || null);
 
     const packageSelection = {
       package_id: matchedPkg.id,
       total_classes: matchedPkg.total_classes,
-      total_fee: matchedPkg.fee,
-      discount_amount: 0,
+      total_fee: originalFee,
+      original_fee: originalFee,
+      discount_amount: pricing.discountAmount,
+      agreed_fee: pricing.agreedFee,
       start_date: today,
+      source,
+      campaign,
+      enquiry_id: enquiry.id,
+      offer_id: validOffer?.id || null,
+      offer_slug: validOffer?.slug || null,
+      offer_title: validOffer?.title || null,
+      offer_benefit_type: validOffer?.benefit_type || null,
+      offer_terms_snapshot: validOffer ? `${validOffer.terms}` : null,
+      offer_eligibility_snapshot: validOffer ? `${validOffer.eligibility}` : null,
+      offer_eligibility_confirmed: Boolean(validOffer && eligibilityConfirmed),
+      payment_plan: pricing.paymentPlan,
+      linked_enrollment_id: options?.linkedEnrollmentId || null,
+      friend_discount_amount: pricing.pendingFriendDiscount,
+      friend_discount_applied: Boolean(validOffer?.benefit_type === 'fixed_discount' && options?.linkedEnrollmentId && pricing.discountAmount > 0),
+      schedule_change_allowed: pricing.scheduleChangeAllowed,
+      schedule_change_used: false,
+      everyday_route_allowed: pricing.everydayRouteAllowed,
     };
 
     const cleanMobile = enquiry.phone ? enquiry.phone.replace(/\D/g, '').slice(-10) : '9999999999';
+    const offerNote = validOffer
+      ? ` Offer: ${validOffer.title} (Original ₹${originalFee}, Discount ₹${pricing.discountAmount}, Agreed ₹${pricing.agreedFee}).`
+      : '';
+    const candidateData = {
+      full_name: enquiry.full_name,
+      mobile: cleanMobile || enquiry.phone,
+      date_of_birth: options?.dateOfBirth || undefined,
+      joining_date: today,
+      status: 'active' as const,
+      source,
+      campaign,
+      enquiry_id: enquiry.id,
+      notes_summary: `Enrolled from enquiry for ${matchedPkg.name} (₹${pricing.agreedFee}).${offerNote} ${enquiry.message ? `Message: "${enquiry.message}". ` : ''}${options?.notes || enquiry.notes ? `Staff notes: ${options?.notes || enquiry.notes}` : ''}`.trim(),
+    };
+
+    return { matchedPkg, validOffer, pricing, packageSelection, candidateData };
+  }
+
+  convertEnquiryToCandidate(
+    id: string,
+    role: UserRole = 'admin',
+    options?: {
+      packageId?: string;
+      offerIdOrSlug?: string | null;
+      offerEligibilityConfirmed?: boolean;
+      dateOfBirth?: string;
+      linkedEnrollmentId?: string | null;
+      initialPayment?: {
+        amount: number;
+        mode: 'cash' | 'upi' | 'card' | 'bank_transfer' | 'online';
+        remarks?: string;
+      };
+      notes?: string;
+      source?: string;
+      campaign?: string;
+    }
+  ): Candidate {
+    const enquiry = this.getEnquiryById(id);
+    if (!enquiry) throw new Error('Enquiry not found');
+
+    const { packageSelection, candidateData } = this.buildConversionPayload(enquiry, options);
 
     const result = this.createCandidateWithEnrollment(
-      {
-        full_name: enquiry.full_name,
-        mobile: cleanMobile || enquiry.phone,
-        joining_date: today,
-        status: 'active',
-        notes_summary: `Enrolled from website enquiry for ${enquiry.course_interest} (${matchedPkg.name} - ₹${matchedPkg.fee}). ${enquiry.message ? `Message: "${enquiry.message}". ` : ''}${enquiry.notes ? `Staff notes: ${enquiry.notes}` : ''}`.trim(),
-      },
+      candidateData,
       packageSelection,
-      undefined,
+      options?.initialPayment,
       role
     );
 
-    this.updateEnquiryStatus(id, 'converted', enquiry.notes, role);
+    if (options?.linkedEnrollmentId && result.enrollment.offer_benefit_type === 'fixed_discount') {
+      this.linkFriendEnrollments(result.enrollment.id, options.linkedEnrollmentId, role);
+    }
+
+    this.updateEnquiryStatus(id, 'converted', options?.notes ?? enquiry.notes, role);
     return result.candidate;
   }
 
-  async convertEnquiryToCandidateAsync(id: string, role: UserRole = 'admin'): Promise<Candidate> {
+  async convertEnquiryToCandidateAsync(
+    id: string,
+    role: UserRole = 'admin',
+    options?: {
+      packageId?: string;
+      offerIdOrSlug?: string | null;
+      offerEligibilityConfirmed?: boolean;
+      dateOfBirth?: string;
+      linkedEnrollmentId?: string | null;
+      initialPayment?: {
+        amount: number;
+        mode: 'cash' | 'upi' | 'card' | 'bank_transfer' | 'online';
+        remarks?: string;
+      };
+      notes?: string;
+      source?: string;
+      campaign?: string;
+    }
+  ): Promise<Candidate> {
     const enquiry = this.getEnquiryById(id);
     if (!enquiry) throw new Error('Enquiry not found');
 
-    const today = new Date().toISOString().split('T')[0];
-    const packages = this.getPackages(true);
-    const courseInterest = (enquiry.course_interest || '').trim();
-
-    // Smart matching against active packages:
-    let matchedPkg = packages.find(
-      (p) => p.name.toLowerCase() === courseInterest.toLowerCase()
-    );
-
-    if (!matchedPkg) {
-      matchedPkg = packages.find(
-        (p) =>
-          courseInterest.toLowerCase().includes(p.name.toLowerCase()) ||
-          p.name.toLowerCase().includes(courseInterest.toLowerCase())
-      );
-    }
-
-    if (!matchedPkg) {
-      const lower = courseInterest.toLowerCase();
-      if (lower.includes('licence') || lower.includes('license')) {
-        matchedPkg = packages.find(
-          (p) => p.name.toLowerCase().includes('licence') || p.name.toLowerCase().includes('license')
-        );
-      } else if (lower.includes('two') || lower.includes('bike') || (lower.includes('wheeler') && !lower.includes('four'))) {
-        matchedPkg = packages.find((p) => p.vehicle_type === 'bike' || p.name.toLowerCase().includes('two'));
-      } else if (lower.includes('four') || lower.includes('comprehensive') || lower.includes('car') || lower.includes('standard')) {
-        matchedPkg = packages.find(
-          (p) =>
-            p.name.toLowerCase().includes('comprehensive') ||
-            p.name.toLowerCase().includes('four') ||
-            p.name.toLowerCase().includes('standard') ||
-            p.vehicle_type === 'car'
-        );
-      }
-    }
-
-    if (!matchedPkg) {
-      matchedPkg = packages[0] || DEFAULT_PACKAGES[0];
-    }
-
-    const packageSelection = {
-      package_id: matchedPkg.id,
-      total_classes: matchedPkg.total_classes,
-      total_fee: matchedPkg.fee,
-      discount_amount: 0,
-      start_date: today,
-    };
-
-    const cleanMobile = enquiry.phone ? enquiry.phone.replace(/\D/g, '').slice(-10) : '9999999999';
+    const { packageSelection, candidateData } = this.buildConversionPayload(enquiry, options);
 
     const result = await this.createCandidateWithEnrollmentAsync(
-      {
-        full_name: enquiry.full_name,
-        mobile: cleanMobile || enquiry.phone,
-        joining_date: today,
-        status: 'active',
-        notes_summary: `Enrolled from website enquiry for ${enquiry.course_interest} (${matchedPkg.name} - ₹${matchedPkg.fee}). ${enquiry.message ? `Message: "${enquiry.message}". ` : ''}${enquiry.notes ? `Staff notes: ${enquiry.notes}` : ''}`.trim(),
-      },
+      candidateData,
       packageSelection,
-      undefined,
+      options?.initialPayment,
       role
     );
 
-    const updatedEnquiry = this.updateEnquiryStatus(id, 'converted', enquiry.notes, role);
+    if (options?.linkedEnrollmentId && result.enrollment.offer_benefit_type === 'fixed_discount') {
+      this.linkFriendEnrollments(result.enrollment.id, options.linkedEnrollmentId, role);
+    }
+
+    const updatedEnquiry = this.updateEnquiryStatus(id, 'converted', options?.notes ?? enquiry.notes, role);
     if (supabase) {
       try {
         await this.syncToCloud('enquiries', 'update', updatedEnquiry, id);
@@ -2173,7 +2924,11 @@ class DriveDeskStorage {
       return sum + p.amount;
     }, 0);
 
-    const net_fee = Math.max(0, enrollment.total_fee - (enrollment.discount_amount || 0));
+    const originalFee = enrollment.original_fee ?? enrollment.total_fee;
+    const net_fee =
+      enrollment.agreed_fee !== undefined && enrollment.agreed_fee !== null
+        ? Math.max(0, enrollment.agreed_fee)
+        : Math.max(0, originalFee - (enrollment.discount_amount || 0));
     const balance = net_fee - amount_paid;
 
     const completedCount = appointments.filter((a) => a.status === 'completed' && !a.deleted_at).length;
@@ -2261,6 +3016,25 @@ class DriveDeskStorage {
       total_fee: number;
       discount_amount: number;
       start_date: string;
+      original_fee?: number;
+      agreed_fee?: number;
+      source?: AttributionSource | null;
+      campaign?: string | null;
+      enquiry_id?: string | null;
+      offer_id?: string | null;
+      offer_slug?: string | null;
+      offer_title?: string | null;
+      offer_benefit_type?: OfferBenefitType | null;
+      offer_terms_snapshot?: string | null;
+      offer_eligibility_snapshot?: string | null;
+      offer_eligibility_confirmed?: boolean;
+      payment_plan?: 'full' | 'two_installments';
+      linked_enrollment_id?: string | null;
+      friend_discount_amount?: number;
+      friend_discount_applied?: boolean;
+      schedule_change_allowed?: boolean;
+      schedule_change_used?: boolean;
+      everyday_route_allowed?: boolean;
     },
     initialPayment?: {
       amount: number;
@@ -2285,14 +3059,29 @@ class DriveDeskStorage {
       expiryDate = d.toISOString().split('T')[0];
     }
 
+    const normalizedSource = normalizeSource(
+      candidateData.source ?? packageSelection.source ?? (candidateData.enquiry_id ? 'direct' : 'walk_in')
+    );
+    const campaign = candidateData.campaign ?? packageSelection.campaign ?? null;
+
     const newCandidate: Candidate = {
       ...candidateData,
+      source: normalizedSource,
+      campaign,
+      enquiry_id: candidateData.enquiry_id ?? packageSelection.enquiry_id ?? null,
       id: candidateId,
       candidate_code: candidateCode,
       deleted_at: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
+
+    const originalFee = packageSelection.original_fee ?? packageSelection.total_fee;
+    const discountAmount = packageSelection.discount_amount || 0;
+    const agreedFee =
+      packageSelection.agreed_fee !== undefined
+        ? packageSelection.agreed_fee
+        : Math.max(0, originalFee - discountAmount);
 
     const newEnrollment: Enrollment = {
       id: enrollmentId,
@@ -2303,9 +3092,30 @@ class DriveDeskStorage {
       start_date: packageSelection.start_date,
       total_classes: packageSelection.total_classes,
       total_fee: packageSelection.total_fee,
-      discount_amount: packageSelection.discount_amount || 0,
+      original_fee: originalFee,
+      discount_amount: discountAmount,
+      agreed_fee: agreedFee,
       status: 'active',
       expiry_date: expiryDate,
+      source: normalizedSource,
+      campaign,
+      enquiry_id: packageSelection.enquiry_id ?? candidateData.enquiry_id ?? null,
+      offer_id: packageSelection.offer_id ?? null,
+      offer_slug: packageSelection.offer_slug ?? null,
+      offer_title: packageSelection.offer_title ?? null,
+      offer_benefit_type: packageSelection.offer_benefit_type ?? null,
+      offer_terms_snapshot: packageSelection.offer_terms_snapshot ?? null,
+      offer_eligibility_snapshot: packageSelection.offer_eligibility_snapshot ?? null,
+      offer_eligibility_confirmed: packageSelection.offer_eligibility_confirmed ?? false,
+      payment_plan: packageSelection.payment_plan ?? 'full',
+      linked_enrollment_id: packageSelection.linked_enrollment_id ?? null,
+      friend_discount_amount: packageSelection.friend_discount_amount ?? 0,
+      friend_discount_applied: packageSelection.friend_discount_applied ?? false,
+      schedule_change_allowed: packageSelection.schedule_change_allowed ?? false,
+      schedule_change_used: packageSelection.schedule_change_used ?? false,
+      schedule_change_used_at: null,
+      schedule_change_appointment_id: null,
+      everyday_route_allowed: packageSelection.everyday_route_allowed ?? false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -2365,13 +3175,7 @@ class DriveDeskStorage {
 
   async createCandidateWithEnrollmentAsync(
     candidateData: Omit<Candidate, 'id' | 'candidate_code' | 'deleted_at' | 'created_at' | 'updated_at'>,
-    packageSelection: {
-      package_id: string;
-      total_classes: number;
-      total_fee: number;
-      discount_amount: number;
-      start_date: string;
-    },
+    packageSelection: Parameters<DriveDeskStorage['createCandidateWithEnrollment']>[1],
     initialPayment?: {
       amount: number;
       mode: 'cash' | 'upi' | 'card' | 'bank_transfer' | 'online';
@@ -2400,6 +3204,83 @@ class DriveDeskStorage {
     }
 
     return result;
+  }
+
+  /**
+   * Link two enrolments for the "Join With a Friend or Family Member" offer.
+   * Applies each learner's agreed fixed discount ONCE after both enrolments are confirmed.
+   */
+  linkFriendEnrollments(
+    enrollmentIdA: string,
+    enrollmentIdB: string,
+    role: UserRole = 'admin'
+  ): { enrollmentA: Enrollment; enrollmentB: Enrollment } {
+    if (enrollmentIdA === enrollmentIdB) {
+      throw new Error('Cannot link an enrolment to itself.');
+    }
+    const list = this.get<Enrollment[]>(STORAGE_KEYS.ENROLLMENTS, []);
+    const idxA = list.findIndex((e) => e.id === enrollmentIdA);
+    const idxB = list.findIndex((e) => e.id === enrollmentIdB);
+    if (idxA === -1 || idxB === -1) {
+      throw new Error('Both enrolments must exist to confirm friend/family pairing.');
+    }
+
+    const enrA = list[idxA];
+    const enrB = list[idxB];
+    if (enrA.status === 'cancelled' || enrB.status === 'cancelled') {
+      throw new Error('Cannot confirm friend pairing with a cancelled enrolment.');
+    }
+
+    const now = new Date().toISOString();
+    const fallbackOffer = this.getOfferBySlugOrId('friend-family', false);
+    const fallbackAmount = Math.max(0, Number(fallbackOffer?.discount_amount) || 0);
+
+    const applyForSide = (enr: Enrollment, partnerId: string): Enrollment => {
+      const agreedDiscount = Math.max(0, Number(enr.friend_discount_amount) || fallbackAmount);
+      const alreadyApplied = Boolean(enr.friend_discount_applied);
+      const originalFee = enr.original_fee ?? enr.total_fee;
+      const newDiscount = alreadyApplied
+        ? enr.discount_amount
+        : Math.min(originalFee, (enr.discount_amount || 0) + agreedDiscount);
+      const newAgreed = Math.max(0, originalFee - newDiscount);
+
+      return {
+        ...enr,
+        linked_enrollment_id: partnerId,
+        friend_discount_amount: agreedDiscount,
+        friend_discount_applied: true,
+        discount_amount: newDiscount,
+        agreed_fee: newAgreed,
+        offer_eligibility_confirmed: true,
+        updated_at: now,
+      };
+    };
+
+    const updatedA = applyForSide(enrA, enrB.id);
+    const updatedB = applyForSide(enrB, enrA.id);
+
+    list[idxA] = updatedA;
+    list[idxB] = updatedB;
+    this.set(STORAGE_KEYS.ENROLLMENTS, list);
+
+    this.logActivity(
+      'UPDATE',
+      'enrollments',
+      updatedA.id,
+      `Linked friend/family enrolments (${updatedA.id} <-> ${updatedB.id}) and applied paired discount`,
+      enrA,
+      updatedA,
+      role
+    );
+    this.syncToCloud('enrollments', 'update', updatedA, updatedA.id);
+    this.syncToCloud('enrollments', 'update', updatedB, updatedB.id);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+
+    return { enrollmentA: updatedA, enrollmentB: updatedB };
   }
 
   updateCandidate(id: string, updates: Partial<Candidate>, role: UserRole = 'admin'): Candidate {
@@ -3096,6 +3977,183 @@ class DriveDeskStorage {
     return newApp;
   }
 
+  /**
+   * "One-Time Schedule Change" offer benefit:
+   * - Requires at least 24 hours' notice prior to the original appointment start.
+   * - Checks instructor and vehicle availability at the target slot.
+   * - Updates the EXISTING appointment and records when the benefit was used on the enrollment.
+   */
+  useOneTimeScheduleChange(
+    appointmentId: string,
+    newDate: string,
+    newStartTime: string,
+    newEndTime: string,
+    reason?: string,
+    role: UserRole = 'admin',
+    referenceNowIso?: string
+  ): Appointment {
+    const apps = this.getAppointments({ includeDeleted: true });
+    const idx = apps.findIndex((a) => a.id === appointmentId);
+    if (idx === -1) throw new Error('Appointment not found');
+
+    const appointment = apps[idx];
+    if (appointment.status !== 'booked') {
+      throw new Error('Only booked appointments can be moved using the One-Time Schedule Change benefit.');
+    }
+
+    const enrollments = this.get<Enrollment[]>(STORAGE_KEYS.ENROLLMENTS, []);
+    const enrIdx = enrollments.findIndex((e) => e.id === appointment.enrollment_id);
+    const enrollment = enrIdx !== -1 ? enrollments[enrIdx] : undefined;
+
+    if (!enrollment || (!enrollment.schedule_change_allowed && enrollment.offer_benefit_type !== 'schedule_change')) {
+      throw new Error('This enrolment does not include the One-Time Schedule Change offer benefit.');
+    }
+    if (enrollment.schedule_change_used) {
+      throw new Error(
+        `One-Time Schedule Change benefit was already used on ${enrollment.schedule_change_used_at ? enrollment.schedule_change_used_at.split('T')[0] : 'a previous lesson'}.`
+      );
+    }
+
+    const scheduledMs = new Date(`${appointment.appointment_date}T${appointment.start_time}:00`).getTime();
+    const nowMs = referenceNowIso ? new Date(referenceNowIso).getTime() : Date.now();
+    const noticeHours = (scheduledMs - nowMs) / (1000 * 60 * 60);
+    if (noticeHours < 24) {
+      throw new Error(
+        `At least 24 hours' notice is required for One-Time Schedule Change (current notice: ${Math.max(0, Math.round(noticeHours * 10) / 10)} hrs).`
+      );
+    }
+
+    const validation = this.validateBookingSlot({
+      instructor_id: appointment.instructor_id,
+      vehicle_id: appointment.vehicle_id,
+      candidate_id: appointment.candidate_id,
+      appointment_date: newDate,
+      start_time: newStartTime,
+      excludeAppointmentId: appointment.id,
+    });
+    if (!validation.valid) {
+      throw new Error(validation.reason);
+    }
+
+    const nowIso = referenceNowIso || new Date().toISOString();
+    const oldAppointment = { ...appointment };
+    const prevSummary = `${appointment.appointment_date} ${appointment.start_time}`;
+
+    const updatedApp: Appointment = {
+      ...appointment,
+      appointment_date: newDate,
+      start_time: newStartTime,
+      end_time: newEndTime,
+      schedule_change_benefit_used: true,
+      schedule_change_notice_hours: Math.round(noticeHours * 10) / 10,
+      remarks: [
+        appointment.remarks,
+        `One-Time Schedule Change used (moved from ${prevSummary}${reason ? `: ${reason}` : ''})`,
+      ]
+        .filter(Boolean)
+        .join(' | '),
+      updated_at: nowIso,
+    };
+
+    apps[idx] = updatedApp;
+    this.set(STORAGE_KEYS.APPOINTMENTS, apps);
+
+    const oldEnrollment = { ...enrollment };
+    const updatedEnrollment: Enrollment = {
+      ...enrollment,
+      schedule_change_used: true,
+      schedule_change_used_at: nowIso,
+      schedule_change_appointment_id: updatedApp.id,
+      updated_at: nowIso,
+    };
+    enrollments[enrIdx] = updatedEnrollment;
+    this.set(STORAGE_KEYS.ENROLLMENTS, enrollments);
+
+    this.logActivity(
+      'UPDATE',
+      'appointments',
+      updatedApp.id,
+      `Used One-Time Schedule Change offer: moved ${prevSummary} -> ${newDate} ${newStartTime}`,
+      oldAppointment,
+      updatedApp,
+      role
+    );
+    this.logActivity(
+      'UPDATE',
+      'enrollments',
+      updatedEnrollment.id,
+      `Recorded One-Time Schedule Change usage on ${nowIso.split('T')[0]}`,
+      oldEnrollment,
+      updatedEnrollment,
+      role
+    );
+
+    this.syncToCloud('appointments', 'update', updatedApp, updatedApp.id);
+    this.syncToCloud('enrollments', 'update', updatedEnrollment, updatedEnrollment.id);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+
+    return updatedApp;
+  }
+
+  /**
+   * "Practise Your Everyday Route" offer benefit:
+   * Records the familiar local route request and instructor approval against the appointment
+   * while keeping lesson duration and package class count strictly unchanged.
+   */
+  updateAppointmentCustomRoute(
+    appointmentId: string,
+    params: {
+      routeRequested: string;
+      approvalStatus: 'pending' | 'approved' | 'declined';
+      approvedBy?: string;
+    },
+    role: UserRole = 'admin'
+  ): Appointment {
+    const apps = this.getAppointments({ includeDeleted: true });
+    const idx = apps.findIndex((a) => a.id === appointmentId);
+    if (idx === -1) throw new Error('Appointment not found');
+
+    const old = apps[idx];
+    const now = new Date().toISOString();
+    const updated: Appointment = {
+      ...old,
+      custom_route_requested: params.routeRequested.trim() || null,
+      custom_route_approval_status: params.approvalStatus,
+      custom_route_approved_by:
+        params.approvalStatus === 'approved' || params.approvalStatus === 'declined'
+          ? (params.approvedBy || this.getInstructorById(old.instructor_id)?.name || (role === 'admin' ? 'Admin' : 'Staff'))
+          : null,
+      custom_route_approved_at:
+        params.approvalStatus === 'approved' || params.approvalStatus === 'declined' ? now : null,
+      updated_at: now,
+    };
+
+    apps[idx] = updated;
+    this.set(STORAGE_KEYS.APPOINTMENTS, apps);
+
+    this.logActivity(
+      'UPDATE',
+      'appointments',
+      appointmentId,
+      `Updated everyday route request ("${updated.custom_route_requested || '-'}") — ${params.approvalStatus.toUpperCase()}`,
+      old,
+      updated,
+      role
+    );
+    this.syncToCloud('appointments', 'update', updated, appointmentId);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+
+    return updated;
+  }
+
   cancelAppointment(
     appointmentId: string,
     reason: string,
@@ -3646,6 +4704,168 @@ class DriveDeskStorage {
     this.syncToCloud('rto_tracking', 'update', updated, rtoId);
 
     return updated;
+  }
+
+  // =========================================================================
+  // CAMPAIGN ATTRIBUTION & CONVERSION SUMMARY (ADMIN REPORTS)
+  // =========================================================================
+
+  getCampaignAttributionSummary(range?: { startDate?: string; endDate?: string }): {
+    groups: Array<{
+      source: string;
+      campaign: string;
+      uniqueEnquiries: number;
+      uniqueTrainingEnquiries: number;
+      enquiriesContacted: number;
+      trainingAdmissions: number;
+      conversionRate: number;
+      renewalEnquiries: number;
+      directAdmissionsWithoutEnquiry: number;
+    }>;
+    totals: {
+      uniqueEnquiries: number;
+      uniqueTrainingEnquiries: number;
+      enquiriesContacted: number;
+      trainingAdmissions: number;
+      conversionRate: number;
+      renewalEnquiries: number;
+      directAdmissionsWithoutEnquiry: number;
+    };
+  } {
+    const start = range?.startDate || '';
+    const end = range?.endDate || '';
+    const inRange = (dateLike?: string | null) => {
+      const d = (dateLike || '').slice(0, 10);
+      if (!d) return !start && !end;
+      if (start && d < start) return false;
+      if (end && d > end) return false;
+      return true;
+    };
+
+    const allEnquiries = this.getEnquiries();
+    const allEnrollments = this.getEnrollments();
+    const allCandidates = this.getCandidates(true);
+
+    const groupsMap = new Map<
+      string,
+      {
+        source: string;
+        campaign: string;
+        uniqueEnquiries: number;
+        uniqueTrainingEnquiries: number;
+        enquiriesContacted: number;
+        trainingAdmissions: number;
+        conversionRate: number;
+        renewalEnquiries: number;
+        directAdmissionsWithoutEnquiry: number;
+      }
+    >();
+
+    const ensureGroup = (rawSource?: string | null, rawCampaign?: string | null) => {
+      const normalized = normalizeSource(rawSource);
+      const source = normalized === 'unknown' ? 'Unknown' : normalized;
+      const campaign = rawCampaign && rawCampaign.trim() ? rawCampaign.trim() : '—';
+      const key = `${source}::${campaign}`;
+      let row = groupsMap.get(key);
+      if (!row) {
+        row = {
+          source,
+          campaign,
+          uniqueEnquiries: 0,
+          uniqueTrainingEnquiries: 0,
+          enquiriesContacted: 0,
+          trainingAdmissions: 0,
+          conversionRate: 0,
+          renewalEnquiries: 0,
+          directAdmissionsWithoutEnquiry: 0,
+        };
+        groupsMap.set(key, row);
+      }
+      return row;
+    };
+
+    const seenEnquiryIds = new Set<string>();
+    const linkedEnquiryIdsWithAdmissions = new Set<string>();
+
+    for (const enq of allEnquiries) {
+      if (!inRange(enq.created_at)) continue;
+      if (seenEnquiryIds.has(enq.id)) continue;
+      seenEnquiryIds.add(enq.id);
+
+      const row = ensureGroup(enq.source, enq.campaign);
+      row.uniqueEnquiries += 1;
+
+      if (enq.contacted_at || enq.status === 'contacted') {
+        row.enquiriesContacted += 1;
+      }
+
+      if (this.isRenewalEnquiry(enq)) {
+        row.renewalEnquiries += 1;
+        continue;
+      }
+
+      row.uniqueTrainingEnquiries += 1;
+      const convertedViaCandidate = allCandidates.some((c) => c.enquiry_id === enq.id);
+      const convertedViaEnr = allEnrollments.some((enr) => enr.enquiry_id === enq.id);
+      if (enq.status === 'converted' || convertedViaCandidate || convertedViaEnr) {
+        row.trainingAdmissions += 1;
+        linkedEnquiryIdsWithAdmissions.add(enq.id);
+      }
+    }
+
+    // Also surface direct portal/walk-in enrollments that did not originate from an enquiry
+    for (const enr of allEnrollments) {
+      const dateStr = enr.start_date || enr.created_at;
+      if (!inRange(dateStr)) continue;
+      if (enr.enquiry_id && (seenEnquiryIds.has(enr.enquiry_id) || linkedEnquiryIdsWithAdmissions.has(enr.enquiry_id))) {
+        continue;
+      }
+      const cand = allCandidates.find((c) => c.id === enr.candidate_id);
+      const row = ensureGroup(enr.source || cand?.source, enr.campaign || cand?.campaign);
+      row.directAdmissionsWithoutEnquiry += 1;
+    }
+
+    const groups = Array.from(groupsMap.values())
+      .map((g) => ({
+        ...g,
+        conversionRate:
+          g.uniqueTrainingEnquiries > 0
+            ? Math.round((g.trainingAdmissions / g.uniqueTrainingEnquiries) * 1000) / 10
+            : 0,
+      }))
+      .sort(
+        (a, b) =>
+          b.uniqueEnquiries - a.uniqueEnquiries ||
+          b.directAdmissionsWithoutEnquiry - a.directAdmissionsWithoutEnquiry ||
+          a.source.localeCompare(b.source)
+      );
+
+    const totals = groups.reduce(
+      (acc, g) => {
+        acc.uniqueEnquiries += g.uniqueEnquiries;
+        acc.uniqueTrainingEnquiries += g.uniqueTrainingEnquiries;
+        acc.enquiriesContacted += g.enquiriesContacted;
+        acc.trainingAdmissions += g.trainingAdmissions;
+        acc.renewalEnquiries += g.renewalEnquiries;
+        acc.directAdmissionsWithoutEnquiry += g.directAdmissionsWithoutEnquiry;
+        return acc;
+      },
+      {
+        uniqueEnquiries: 0,
+        uniqueTrainingEnquiries: 0,
+        enquiriesContacted: 0,
+        trainingAdmissions: 0,
+        conversionRate: 0,
+        renewalEnquiries: 0,
+        directAdmissionsWithoutEnquiry: 0,
+      }
+    );
+    totals.conversionRate =
+      totals.uniqueTrainingEnquiries > 0
+        ? Math.round((totals.trainingAdmissions / totals.uniqueTrainingEnquiries) * 1000) / 10
+        : 0;
+
+    return { groups, totals };
   }
 }
 

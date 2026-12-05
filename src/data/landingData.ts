@@ -3,9 +3,95 @@ import type {
   LandingPageSections,
   LandingHeroConfig,
   LandingCourseConfig,
+  LandingOfferConfig,
   LandingTestimonialConfig,
   LandingFAQConfig,
 } from '../types';
+
+export interface WhyUsItem {
+  id: string;
+  iconName: 'Award' | 'Clock' | 'ShieldCheck' | 'BarChart3' | 'FileCheck' | 'HeartHandshake';
+  title: string;
+  description: string;
+}
+
+export const DEFAULT_OFFERS: LandingOfferConfig[] = [
+  {
+    id: 'offer-birthday-month',
+    slug: 'birthday-month',
+    title: 'Birthday Month Offer',
+    badge: '10% Off • Active',
+    description: 'Celebrate your birthday month with 10% off the full course fee when you join as a new learner.',
+    eligibility: 'New customer enrolling during their birthday month (valid ID / DOB proof confirmed at admission).',
+    terms: '10% discount applies once on the full standard package fee. Cannot be combined with another fee discount.',
+    status: 'published',
+    benefit_type: 'percentage_discount',
+    discount_percent: 10,
+    discount_amount: null,
+    applicable_package_ids: [],
+    cta_text: 'Enquire about this offer',
+  },
+  {
+    id: 'offer-friend-family',
+    slug: 'friend-family',
+    title: 'Join With a Friend or Family Member',
+    badge: 'Buddy Savings',
+    description: 'Both learners receive a fixed fee discount when enrolling together with a friend or family member.',
+    eligibility: 'Two learners enrolling together who link their admissions under this paired offer.',
+    terms: 'Fixed discount is applied once to each learner after both paired enrolments are confirmed.',
+    status: 'draft',
+    benefit_type: 'fixed_discount',
+    discount_percent: 0,
+    discount_amount: null,
+    applicable_package_ids: [],
+    cta_text: 'Enquire about this offer',
+  },
+  {
+    id: 'offer-pay-in-two',
+    slug: 'pay-in-two',
+    title: 'Learn Now, Pay in Two',
+    badge: 'Split Payment',
+    description: 'Start training immediately by paying 50% at admission and the remaining 50% before the second half of your course.',
+    eligibility: 'Available on eligible training packages with total course fee unchanged.',
+    terms: 'First 50% payable at admission; second 50% due prior to commencing the second half of scheduled classes.',
+    status: 'draft',
+    benefit_type: 'installment_plan',
+    discount_percent: 0,
+    discount_amount: null,
+    applicable_package_ids: [],
+    cta_text: 'Enquire about this offer',
+  },
+  {
+    id: 'offer-schedule-change',
+    slug: 'one-time-schedule-change',
+    title: 'One-Time Schedule Change',
+    badge: 'Flexible Slot',
+    description: 'Move one booked lesson to another available instructor and vehicle slot with at least 24 hours’ notice.',
+    eligibility: 'Enrolled learners requesting a one-time slot move at least 24 hours before the lesson.',
+    terms: 'Valid for one reschedule per enrolment subject to instructor and vehicle availability with 24h+ notice.',
+    status: 'draft',
+    benefit_type: 'schedule_change',
+    discount_percent: 0,
+    discount_amount: null,
+    applicable_package_ids: [],
+    cta_text: 'Enquire about this offer',
+  },
+  {
+    id: 'offer-everyday-route',
+    slug: 'everyday-route',
+    title: 'Practise Your Everyday Route',
+    badge: 'Local Route',
+    description: 'Request practice on your familiar daily commute route during a regular scheduled driving lesson.',
+    eligibility: 'Enrolled learners requesting a safe local route approved by their assigned instructor.',
+    terms: 'Standard lesson duration and total package class count remain unchanged; subject to instructor approval.',
+    status: 'draft',
+    benefit_type: 'route_practice',
+    discount_percent: 0,
+    discount_amount: null,
+    applicable_package_ids: [],
+    cta_text: 'Enquire about this offer',
+  },
+];
 
 export interface TrafficSignItem {
   id: string;
@@ -34,6 +120,8 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
   sections: {
     hero: true,
     courses: true,
+    offers: true,
+    renewal: true,
     whyUs: true,
     howItWorks: true,
     trafficRules: true,
@@ -106,6 +194,8 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
       imageUrl: 'https://images.unsplash.com/photo-1508974239320-0a029497e820?q=80&w=800&auto=format&fit=crop',
     },
   ],
+
+  offers: DEFAULT_OFFERS,
 
   testimonials: [
     {

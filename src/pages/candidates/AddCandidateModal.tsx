@@ -1,8 +1,20 @@
 import React, { useState } from 'react';
 import { db } from '../../lib/storage';
+import type { AttributionSource } from '../../types';
 import { Modal } from '../../components/common/Modal';
 import { formatINR, getTodayIST } from '../../lib/formatters';
 import { useAuth } from '../../context/AuthContext';
+
+const LEAD_SOURCE_OPTIONS: Array<{ value: AttributionSource; label: string }> = [
+  { value: 'walk_in', label: 'Walk-in' },
+  { value: 'phone', label: 'Phone Call' },
+  { value: 'instagram', label: 'Instagram' },
+  { value: 'facebook', label: 'Facebook' },
+  { value: 'youtube', label: 'YouTube' },
+  { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'direct', label: 'Direct Website' },
+  { value: 'unknown', label: 'Unknown' },
+];
 
 interface AddCandidateModalProps {
   isOpen: boolean;
@@ -31,11 +43,23 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
   const [llIssueDate, setLlIssueDate] = useState('');
   const [llExpiryDate, setLlExpiryDate] = useState('');
 
-  // Package Selection
+  // Package Selection & Offer
   const [selectedPkgId, setSelectedPkgId] = useState(packages[0]?.id || '');
   const [totalClasses, setTotalClasses] = useState(packages[0]?.total_classes || 20);
   const [totalFee, setTotalFee] = useState(packages[0]?.fee || 8000);
   const [discountAmount, setDiscountAmount] = useState(0);
+  const [selectedOfferSlug, setSelectedOfferSlug] = useState('');
+  const [birthMonthConfirmed, setBirthMonthConfirmed] = useState(false);
+  const [linkedPartnerId, setLinkedPartnerId] = useState('');
+  const [source, setSource] = useState<AttributionSource>('walk_in');
+  const [campaign, setCampaign] = useState('');
+
+  const publishedOffers = db.getPublishedOffers();
+  const eligibleOffers = publishedOffers.filter((o) =>
+    db.isOfferEligibleForPackage(o, selectedPkgId || packages[0]?.id)
+  );
+  const activeOfferObj = eligibleOffers.find((o) => o.slug === selectedOfferSlug) || null;
+  const existingCandidates = db.getCandidatesWithStats();
 
   // Initial Payment (Admin only)
   const [hasInitialPayment, setHasInitialPayment] = useState(true);
@@ -56,15 +80,51 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
     }
   }, [packages, selectedPkgId]);
 
-  // When package selection changes, auto-fill classes and fee
+  // When package selection changes, auto-fill classes, fee, and recalculate offer discount
   const handlePackageChange = (pkgId: string) => {
     setSelectedPkgId(pkgId);
     const pkg = packages.find((p) => p.id === pkgId);
     if (pkg) {
       setTotalClasses(pkg.total_classes);
       setTotalFee(pkg.fee);
-      setPayAmount(pkg.fee - discountAmount);
+      const stillEligible =
+        activeOfferObj && db.isOfferEligibleForPackage(activeOfferObj, pkgId)
+          ? activeOfferObj
+          : null;
+      if (!stillEligible) {
+        setSelectedOfferSlug('');
+        setDiscountAmount(0);
+        setPayAmount(pkg.fee);
+      } else {
+        const pricing = db.calculateOfferPricing({
+          offer: stillEligible,
+          originalFee: pkg.fee,
+          eligibilityConfirmed:
+            stillEligible.benefit_type === 'percentage_discount' ? birthMonthConfirmed : true,
+          hasLinkedPartner: Boolean(linkedPartnerId),
+        });
+        setDiscountAmount(pricing.discountAmount);
+        setPayAmount(pricing.agreedFee);
+      }
     }
+  };
+
+  const handleOfferChange = (slug: string, confirmed = birthMonthConfirmed, partnerId = linkedPartnerId) => {
+    setSelectedOfferSlug(slug);
+    const offer = eligibleOffers.find((o) => o.slug === slug) || null;
+    if (!offer) {
+      setDiscountAmount(0);
+      setPayAmount(totalFee);
+      return;
+    }
+    const pricing = db.calculateOfferPricing({
+      offer,
+      originalFee: totalFee,
+      eligibilityConfirmed: offer.benefit_type === 'percentage_discount' ? confirmed : true,
+      hasLinkedPartner: Boolean(partnerId),
+    });
+    setDiscountAmount(pricing.discountAmount);
+    setPayAmount(pricing.agreedFee);
   };
 
   const netFee = Math.max(0, totalFee - discountAmount);
@@ -94,6 +154,19 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
 
     setIsSubmitting(true);
     try {
+      const pricing = activeOfferObj
+        ? db.calculateOfferPricing({
+            offer: activeOfferObj,
+            originalFee: Number(totalFee),
+            eligibilityConfirmed:
+              activeOfferObj.benefit_type === 'percentage_discount' ? birthMonthConfirmed : true,
+            hasLinkedPartner: Boolean(linkedPartnerId),
+          })
+        : null;
+
+      const appliedDiscount = activeOfferObj ? pricing!.discountAmount : Number(discountAmount);
+      const agreedFee = Math.max(0, Number(totalFee) - appliedDiscount);
+
       const result = await db.createCandidateWithEnrollmentAsync(
         {
           full_name: fullName.trim(),
@@ -106,13 +179,40 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
           ll_issue_date: llIssueDate || undefined,
           ll_expiry_date: llExpiryDate || undefined,
           status: 'active',
+          source,
+          campaign: campaign.trim() || null,
           notes_summary: `Enrolled on ${joiningDate}`,
         },
         {
           package_id: activePkgId,
           total_classes: Number(totalClasses),
           total_fee: Number(totalFee),
-          discount_amount: Number(discountAmount),
+          discount_amount: appliedDiscount,
+          original_fee: Number(totalFee),
+          agreed_fee: agreedFee,
+          offer_id: activeOfferObj?.id || null,
+          offer_slug: activeOfferObj?.slug || null,
+          offer_title: activeOfferObj?.title || null,
+          offer_benefit_type: activeOfferObj?.benefit_type || null,
+          offer_terms_snapshot:
+            activeOfferObj?.terms || activeOfferObj?.eligibility || null,
+          offer_eligibility_snapshot:
+            activeOfferObj?.benefit_type === 'percentage_discount'
+              ? birthMonthConfirmed
+                ? 'Birth month ID verified'
+                : 'Birth month unconfirmed'
+              : activeOfferObj?.eligibility || null,
+          offer_eligibility_confirmed:
+            activeOfferObj?.benefit_type === 'percentage_discount' ? birthMonthConfirmed : false,
+          payment_plan: pricing?.paymentPlan || 'full',
+          linked_enrollment_id: linkedPartnerId || null,
+          friend_discount_amount: pricing?.pendingFriendDiscount || 0,
+          friend_discount_applied: false,
+          schedule_change_allowed: pricing?.scheduleChangeAllowed || false,
+          schedule_change_used: false,
+          everyday_route_allowed: pricing?.everydayRouteAllowed || false,
+          source,
+          campaign: campaign.trim() || null,
           start_date: joiningDate,
         },
         isAdmin && hasInitialPayment && payAmount > 0
@@ -124,6 +224,10 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
           : undefined,
         role
       );
+
+      if (linkedPartnerId && activeOfferObj?.benefit_type === 'fixed_discount') {
+        db.linkFriendEnrollments(result.enrollment.id, linkedPartnerId, role);
+      }
 
       onSuccess(result.candidate.id);
       onClose();
@@ -309,6 +413,98 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Apply Published Offer (Optional)
+              </label>
+              <select
+                value={selectedOfferSlug}
+                onChange={(e) => handleOfferChange(e.target.value)}
+                className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                <option value="">Regular Package Terms (No Offer)</option>
+                {eligibleOffers.map((o) => (
+                  <option key={o.id} value={o.slug}>
+                    {o.title} — {o.badge}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {activeOfferObj?.benefit_type === 'percentage_discount' && (
+              <div className="sm:col-span-2 p-3 rounded-xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800">
+                <label className="flex items-center gap-2 text-xs font-bold text-teal-800 dark:text-teal-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={birthMonthConfirmed}
+                    onChange={(e) => {
+                      setBirthMonthConfirmed(e.target.checked);
+                      handleOfferChange(selectedOfferSlug, e.target.checked, linkedPartnerId);
+                    }}
+                    className="rounded text-teal-600"
+                  />
+                  <span>
+                    Confirm new learner enrolling in birthday month ({activeOfferObj.discount_percent || 0}% off)
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {activeOfferObj?.benefit_type === 'fixed_discount' && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Pair With Friend / Family Enrolment (Optional)
+                </label>
+                <select
+                  value={linkedPartnerId}
+                  onChange={(e) => {
+                    setLinkedPartnerId(e.target.value);
+                    handleOfferChange(selectedOfferSlug, birthMonthConfirmed, e.target.value);
+                  }}
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="">Link later after friend joins</option>
+                  {existingCandidates
+                    .filter((c) => c.active_enrollment)
+                    .map((c) => (
+                      <option key={c.id} value={c.active_enrollment!.id}>
+                        {c.full_name} ({c.mobile}) — {c.active_enrollment!.package_name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Lead Source
+              </label>
+              <select
+                value={source}
+                onChange={(e) => setSource(e.target.value as AttributionSource)}
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                {LEAD_SOURCE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Campaign (Optional)
+              </label>
+              <input
+                type="text"
+                value={campaign}
+                onChange={(e) => setCampaign(e.target.value)}
+                placeholder="e.g. local-route"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
             </div>
 
             <div className={isAdmin ? '' : 'sm:col-span-2'}>

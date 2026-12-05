@@ -46,9 +46,39 @@ export interface Candidate {
   ll_expiry_date?: string;
   status: CandidateStatus;
   notes_summary?: string;
+  source?: AttributionSource | null;
+  campaign?: string | null;
+  enquiry_id?: string | null;
   deleted_at?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type OfferBenefitType =
+  | 'percentage_discount'
+  | 'fixed_discount'
+  | 'installment_plan'
+  | 'schedule_change'
+  | 'route_practice';
+
+export type OfferStatus = 'published' | 'draft';
+
+export interface LandingOfferConfig {
+  id: string;
+  slug: string;
+  title: string;
+  badge: string;
+  description: string;
+  eligibility: string;
+  terms: string;
+  status: OfferStatus;
+  benefit_type: OfferBenefitType;
+  discount_percent?: number;
+  discount_amount?: number | null;
+  applicable_package_ids: string[]; // empty array = all active training packages
+  cta_text?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Enrollment {
@@ -61,8 +91,29 @@ export interface Enrollment {
   total_classes: number;
   total_fee: number;
   discount_amount: number;
+  original_fee?: number;
+  agreed_fee?: number;
   status: 'active' | 'completed' | 'cancelled' | 'expired';
   expiry_date?: string | null;
+  source?: AttributionSource | null;
+  campaign?: string | null;
+  enquiry_id?: string | null;
+  offer_id?: string | null;
+  offer_slug?: string | null;
+  offer_title?: string | null;
+  offer_benefit_type?: OfferBenefitType | null;
+  offer_terms_snapshot?: string | null;
+  offer_eligibility_snapshot?: string | null;
+  offer_eligibility_confirmed?: boolean;
+  payment_plan?: 'full' | 'two_installments';
+  linked_enrollment_id?: string | null;
+  friend_discount_amount?: number;
+  friend_discount_applied?: boolean;
+  schedule_change_allowed?: boolean;
+  schedule_change_used?: boolean;
+  schedule_change_used_at?: string | null;
+  schedule_change_appointment_id?: string | null;
+  everyday_route_allowed?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -135,6 +186,12 @@ export interface Appointment {
   status: AppointmentStatus;
   remarks?: string;
   rescheduled_from_id?: string | null;
+  schedule_change_benefit_used?: boolean;
+  schedule_change_notice_hours?: number | null;
+  custom_route_requested?: string | null;
+  custom_route_approval_status?: 'pending' | 'approved' | 'declined' | null;
+  custom_route_approved_by?: string | null;
+  custom_route_approved_at?: string | null;
   created_by?: string;
   deleted_at?: string | null;
   created_at: string;
@@ -257,12 +314,35 @@ export interface CandidateWithStats extends Candidate {
 }
 
 export type EnquiryStatus = 'new' | 'contacted' | 'converted' | 'archived';
+export type EnquiryServiceType = 'training' | 'licence_renewal';
+export type AttributionSource =
+  | 'instagram'
+  | 'facebook'
+  | 'youtube'
+  | 'whatsapp'
+  | 'direct'
+  | 'phone'
+  | 'walk_in'
+  | 'unknown'
+  | (string & {});
 
 export interface Enquiry {
   id: string;
   full_name: string;
   phone: string;
   course_interest: string;
+  service_type?: EnquiryServiceType;
+  package_id?: string | null;
+  licence_expiry_date?: string | null;
+  expiry_unknown?: boolean;
+  source?: AttributionSource | null;
+  campaign?: string | null;
+  offer_id?: string | null;
+  offer_slug?: string | null;
+  offer_title?: string | null;
+  contacted_at?: string | null;
+  converted_at?: string | null;
+  renewal_case_id?: string | null;
   message?: string;
   status: EnquiryStatus;
   admin_id?: string;
@@ -271,10 +351,49 @@ export interface Enquiry {
   updated_at: string;
 }
 
+export type RenewalFollowUpStatus =
+  | 'pending'
+  | 'contacted'
+  | 'documents_collected'
+  | 'submitted'
+  | 'completed';
+
+export interface RenewalHistoryEntry {
+  id: string;
+  previous_expiry_date?: string | null;
+  completed_date: string;
+  new_expiry_date: string;
+  notes?: string;
+  completed_by?: string;
+  created_at: string;
+}
+
+export interface RenewalCase {
+  id: string;
+  enquiry_id?: string | null;
+  full_name: string;
+  phone: string;
+  licence_number?: string;
+  licence_expiry_date?: string | null;
+  expiry_unknown?: boolean;
+  follow_up_status: RenewalFollowUpStatus;
+  notes?: string;
+  reminder_days_before: number;
+  last_completed_at?: string | null;
+  history: RenewalHistoryEntry[];
+  source?: AttributionSource | null;
+  campaign?: string | null;
+  admin_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 // --- LANDING PAGE & CMS CONFIGURATION ---
 export interface LandingPageSections {
   hero: boolean;
   courses: boolean;
+  offers?: boolean;
+  renewal?: boolean;
   whyUs: boolean;
   howItWorks: boolean;
   trafficRules: boolean;
@@ -322,6 +441,7 @@ export interface LandingFAQConfig {
   id: string;
   question: string;
   answer: string;
+  category?: string;
 }
 
 export interface LandingPageConfig {
@@ -340,6 +460,7 @@ export interface LandingPageConfig {
   sections: LandingPageSections;
   hero: LandingHeroConfig;
   courses: LandingCourseConfig[];
+  offers?: LandingOfferConfig[];
   testimonials: LandingTestimonialConfig[];
   faqs: LandingFAQConfig[];
 }

@@ -26,8 +26,16 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const hasPublishedOffers = (config?.offers || []).some(
+    (o) =>
+      o.status === 'published' &&
+      (o.benefit_type !== 'fixed_discount' || (o.discount_amount && o.discount_amount > 0))
+  );
+
   const navLinks = [
     ...(config?.sections?.courses !== false ? [{ label: 'Courses', href: '#courses' }] : []),
+    ...(config?.sections?.offers !== false && hasPublishedOffers ? [{ label: 'Offers', href: '#offers' }] : []),
+    ...(config?.sections?.renewal !== false ? [{ label: 'Renewal', href: '#licence-renewal' }] : []),
     ...(config?.sections?.whyUs !== false ? [{ label: 'Why Us', href: '#why-us' }] : []),
     ...(config?.sections?.howItWorks !== false ? [{ label: 'How It Works', href: '#how-it-works' }] : []),
     ...(config?.sections?.trafficRules !== false ? [{ label: 'Traffic Rules', href: '#traffic-rules' }] : []),
