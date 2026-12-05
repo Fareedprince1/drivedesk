@@ -1668,17 +1668,63 @@ class DriveDeskStorage {
       let changed = false;
       if (Array.isArray(pkgRes) && pkgRes.length > 0) {
         const deletedPkgIds = this.getDeletedPackageIds();
-        const localPkgs = this.get<Package[]>(STORAGE_KEYS.PACKAGES, []);
-        const mergedPkgs = this.mergeByTimestamp<Package>(pkgRes, localPkgs).filter(
-          (p) => !deletedPkgIds.includes(p.id)
-        );
-        this.set(STORAGE_KEYS.PACKAGES, mergedPkgs);
-        changed = true;
+        // Scope to active school admin when known, otherwise select the most recently updated tenant's catalog
+        // and deduplicate by normalized package name so multiple test tenants never produce duplicate public cards.
+        let scopedPkgs: any[] = [];
+        if (this.activeSchoolAdminId) {
+          scopedPkgs = pkgRes.filter(
+            (p: any) => !p.admin_id || p.admin_id === this.activeSchoolAdminId
+          );
+        } else {
+          let latestAdminId: string | null = null;
+          let latestTs = 0;
+          for (const p of pkgRes as any[]) {
+            if (!p.admin_id) continue;
+            const ts = p.updated_at ? new Date(p.updated_at).getTime() : 0;
+            if (ts > latestTs) {
+              latestTs = ts;
+              latestAdminId = p.admin_id;
+            }
+          }
+          scopedPkgs = latestAdminId
+            ? pkgRes.filter((p: any) => p.admin_id === latestAdminId)
+            : pkgRes;
+        }
+
+        const dedupedByName = new Map<string, Package>();
+        for (const raw of scopedPkgs) {
+          if (deletedPkgIds.includes(raw.id)) continue;
+          const key = String(raw.name || '').trim().toLowerCase();
+          const prev = dedupedByName.get(key);
+          const curTs = raw.updated_at ? new Date(raw.updated_at).getTime() : 0;
+          const prevTs = prev?.updated_at ? new Date(prev.updated_at).getTime() : 0;
+          if (!prev || curTs >= prevTs) {
+            dedupedByName.set(key, raw as Package);
+          }
+        }
+        const finalPublicPkgs = Array.from(dedupedByName.values());
+        if (finalPublicPkgs.length > 0) {
+          this.set(STORAGE_KEYS.PACKAGES, finalPublicPkgs);
+          changed = true;
+        }
       }
 
       if (Array.isArray(offerRes) && offerRes.length > 0) {
         const localOffers = this.getOffers(false);
-        const mergedOffers = this.mergeByTimestamp<LandingOfferConfig>(offerRes, localOffers);
+        const dedupedOffers = new Map<string, LandingOfferConfig>();
+        for (const raw of offerRes as any[]) {
+          const slugKey = String(raw.slug || raw.id || '').toLowerCase();
+          const prev = dedupedOffers.get(slugKey);
+          const curTs = raw.updated_at ? new Date(raw.updated_at).getTime() : 0;
+          const prevTs = prev?.updated_at ? new Date(prev.updated_at).getTime() : 0;
+          if (!prev || curTs >= prevTs) {
+            dedupedOffers.set(slugKey, raw as LandingOfferConfig);
+          }
+        }
+        const mergedOffers = this.mergeByTimestamp<LandingOfferConfig>(
+          Array.from(dedupedOffers.values()),
+          localOffers
+        );
         this.set(STORAGE_KEYS.OFFERS, mergedOffers);
         changed = true;
       }
