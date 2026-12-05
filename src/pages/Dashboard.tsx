@@ -22,8 +22,9 @@ import {
   AlertTriangle,
   FileText,
   RefreshCw,
+  Tag,
 } from 'lucide-react';
-import type { RenewalCase } from '../types';
+import type { LandingOfferConfig, RenewalCase } from '../types';
 import { db } from '../lib/storage';
 import { formatINR, formatDate, formatTime12, formatPhone, getWhatsAppUrl, getTodayIST } from '../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../components/common/Badge';
@@ -40,6 +41,7 @@ export const Dashboard: React.FC = () => {
   const [completionLicenceInput, setCompletionLicenceInput] = useState('');
   const [completionNotesInput, setCompletionNotesInput] = useState('');
   const [completionError, setCompletionError] = useState('');
+  const [offerToggleError, setOfferToggleError] = useState('');
 
   React.useEffect(() => {
     const handleSync = () => setRefreshKey((k) => k + 1);
@@ -63,6 +65,34 @@ export const Dashboard: React.FC = () => {
   const settings = db.getSettings();
   const dueRenewals = isAdmin ? db.getDueRenewalCases() : [];
   const unknownRenewals = isAdmin ? db.getUnknownExpiryRenewalCases() : [];
+  const adminOffers = isAdmin ? db.getOffers() : [];
+  const landingConfig = isAdmin ? db.getLandingConfig() : null;
+  const isOffersSectionEnabled = landingConfig?.sections?.offers !== false;
+
+  const handleToggleOffersSection = () => {
+    if (!landingConfig) return;
+    setOfferToggleError('');
+    const updated = {
+      ...landingConfig,
+      sections: {
+        ...landingConfig.sections,
+        offers: !isOffersSectionEnabled,
+      },
+    };
+    db.saveLandingConfig(updated, role);
+    setRefreshKey((k) => k + 1);
+  };
+
+  const handleToggleSingleOfferStatus = (offer: LandingOfferConfig) => {
+    setOfferToggleError('');
+    try {
+      const nextStatus = offer.status === 'published' ? 'draft' : 'published';
+      db.updateOffer(offer.id, { status: nextStatus }, role);
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      setOfferToggleError(err instanceof Error ? err.message : 'Unable to toggle offer.');
+    }
+  };
 
   const handleOpenCompleteRenewal = (rc: RenewalCase) => {
     setCompletingCase(rc);
@@ -673,6 +703,113 @@ export const Dashboard: React.FC = () => {
                     </div>
                   ))
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* Admin-only Special Offers Quick Toggle Control */}
+          {isAdmin && (
+            <div
+              id="offers-control"
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3.5 shadow-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-teal-600" />
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      Website Offers Toggle
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Publish or hide promotional offers live
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/settings?tab=offers')}
+                  className="text-xs font-bold text-teal-600 hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  Edit Terms <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {/* Master Public Offers Section Toggle */}
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+                <div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">
+                    Show Offers Section on Website
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {isOffersSectionEnabled ? 'Visible when at least 1 offer is Live' : 'Entire section hidden publicly'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isOffersSectionEnabled}
+                  onClick={handleToggleOffersSection}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                    isOffersSectionEnabled ? 'bg-teal-600' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                      isOffersSectionEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {offerToggleError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] font-semibold text-rose-700 dark:text-rose-300 space-y-1">
+                  <div>{offerToggleError}</div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/settings?tab=offers')}
+                    className="font-bold underline cursor-pointer"
+                  >
+                    Set discount amount in Settings →
+                  </button>
+                </div>
+              )}
+
+              {/* Individual Offer Publish / Draft Switches */}
+              <div className="space-y-2">
+                {adminOffers.map((offer) => {
+                  const isLive = offer.status === 'published';
+                  return (
+                    <div
+                      key={offer.id}
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {offer.title}
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">
+                          {isLive ? 'Published (Public)' : 'Draft (Private)'} • {offer.badge}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isLive}
+                        aria-label={`Toggle ${offer.title}`}
+                        onClick={() => handleToggleSingleOfferStatus(offer)}
+                        className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                          isLive ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                            isLive ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

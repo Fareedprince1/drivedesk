@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Package as PackageIcon,
   Building,
@@ -31,7 +32,25 @@ import { exportToJSON } from '../../lib/exportUtils';
 
 export const SettingsPage: React.FC = () => {
   const { user, isAdmin, role } = useAuth();
-  const [activeTab, setActiveTab] = useState<'packages' | 'profile' | 'rules' | 'staff' | 'logs' | 'landing'>('packages');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'packages' | 'offers' | 'profile' | 'rules' | 'staff' | 'logs' | 'landing'>(() => {
+    if (requestedTab === 'offers' || requestedTab === 'landing' || requestedTab === 'profile' || requestedTab === 'rules' || requestedTab === 'staff' || requestedTab === 'logs') {
+      return requestedTab;
+    }
+    return 'packages';
+  });
+
+  useEffect(() => {
+    if (requestedTab === 'offers' || requestedTab === 'landing' || requestedTab === 'packages' || requestedTab === 'profile' || requestedTab === 'rules' || requestedTab === 'staff' || requestedTab === 'logs') {
+      setActiveTab(requestedTab);
+    }
+  }, [requestedTab]);
+
+  const handleSelectTab = (tab: 'packages' | 'offers' | 'profile' | 'rules' | 'staff' | 'logs' | 'landing') => {
+    setActiveTab(tab);
+    setSearchParams(tab === 'packages' ? {} : { tab });
+  };
 
   const [packages, setPackages] = useState<Package[]>(() => db.getPackages());
   const [settings, setSettings] = useState<SchoolSettings>(() => db.getSettings());
@@ -218,6 +237,285 @@ export const SettingsPage: React.FC = () => {
     setTimeout(() => setSaveMessage(''), 4000);
   };
 
+  const renderOffersCmsPanel = (headingLabel: string) => (
+    <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+            <Tag className="w-4 h-4 text-teal-600" />
+            <span>{headingLabel}</span>
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Only <strong>Published</strong> offers are visible on the public landing page and valid in campaign links. Draft offers stay private and existing student agreements retain their snapshot terms.
+          </p>
+        </div>
+        <Badge variant="teal" size="sm">
+          {offers.filter((o) => o.status === 'published').length} Published / {offers.length} Total
+        </Badge>
+      </div>
+
+      {offerError && (
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+          <span>{offerError}</span>
+          <button
+            type="button"
+            onClick={() => setOfferError('')}
+            className="text-rose-500 hover:underline text-[11px] font-bold"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {offers.map((offer) => {
+          const isPublished = offer.status === 'published';
+          const updateLocalOfferField = (patch: Partial<LandingOfferConfig>) => {
+            setOffers((prev) =>
+              prev.map((item) => (item.id === offer.id ? { ...item, ...patch } : item))
+            );
+          };
+          const handleSaveSingleOffer = (targetStatus?: 'draft' | 'published') => {
+            setOfferError('');
+            try {
+              const saved = db.updateOffer(
+                offer.id,
+                {
+                  ...offer,
+                  status: targetStatus ?? offer.status,
+                },
+                role
+              );
+              setOffers(db.getOffers());
+              setLandingConfig(db.getLandingConfig());
+              setSaveMessage(
+                `Offer "${saved.title}" saved (${saved.status === 'published' ? 'Published live' : 'Saved as Draft'}).`
+              );
+              setTimeout(() => setSaveMessage(''), 3000);
+            } catch (err) {
+              setOfferError(err instanceof Error ? err.message : 'Unable to save offer.');
+            }
+          };
+          const toggleOfferPkg = (pkgId: string) => {
+            const current = offer.applicable_package_ids || [];
+            const next = current.includes(pkgId)
+              ? current.filter((id) => id !== pkgId)
+              : [...current, pkgId];
+            updateLocalOfferField({ applicable_package_ids: next });
+          };
+
+          return (
+            <div
+              key={offer.id}
+              className={`p-4 sm:p-5 rounded-2xl border space-y-4 transition ${
+                isPublished
+                  ? 'border-teal-200 dark:border-teal-800/80 bg-teal-50/20 dark:bg-teal-950/10'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="font-bold text-sm text-slate-900 dark:text-white">
+                    {offer.title}
+                  </span>
+                  <Badge variant={isPublished ? 'green' : 'grey'} size="sm">
+                    {isPublished ? 'Published (Public)' : 'Draft (Private)'}
+                  </Badge>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                    ?offer={offer.slug}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      {isPublished ? 'Live' : 'Draft'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isPublished}
+                      aria-label={`Toggle ${offer.title}`}
+                      onClick={() => handleSaveSingleOffer(isPublished ? 'draft' : 'published')}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                        isPublished ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                          isPublished ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveSingleOffer()}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save Offer</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                    Offer Title
+                  </label>
+                  <input
+                    type="text"
+                    value={offer.title}
+                    onChange={(e) => updateLocalOfferField({ title: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                    Badge Label
+                  </label>
+                  <input
+                    type="text"
+                    value={offer.badge}
+                    onChange={(e) => updateLocalOfferField({ badge: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                {offer.benefit_type === 'percentage_discount' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                      Discount Percentage (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={offer.discount_percent ?? 0}
+                      onChange={(e) =>
+                        updateLocalOfferField({ discount_percent: Number(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                    />
+                  </div>
+                )}
+                {offer.benefit_type === 'fixed_discount' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                      Fixed Discount per Learner (₹) *Required to publish
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={50}
+                      value={offer.discount_amount ?? 0}
+                      onChange={(e) =>
+                        updateLocalOfferField({ discount_amount: Number(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                    />
+                  </div>
+                )}
+                {(offer.benefit_type === 'installment_plan' ||
+                  offer.benefit_type === 'schedule_change' ||
+                  offer.benefit_type === 'route_practice') && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                      Benefit Type
+                    </label>
+                    <div className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-semibold">
+                      {offer.benefit_type === 'installment_plan'
+                        ? '50% Start + 50% Mid-Course (No Fee Change)'
+                        : offer.benefit_type === 'schedule_change'
+                          ? 'One-Time Lesson Reschedule (≥24h Notice)'
+                          : 'Everyday Route Practice (Regular Duration)'}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                    Public Wording / Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={offer.description}
+                    onChange={(e) => updateLocalOfferField({ description: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                    Eligibility Rules
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={offer.eligibility}
+                    onChange={(e) => updateLocalOfferField({ eligibility: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                    Snapshot Terms Summary
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={offer.terms}
+                    onChange={(e) => updateLocalOfferField({ terms: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                    Applicable Packages ({offer.applicable_package_ids.length === 0 ? 'All Active Packages' : `${offer.applicable_package_ids.length} selected`})
+                  </span>
+                  {offer.applicable_package_ids.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => updateLocalOfferField({ applicable_package_ids: [] })}
+                      className="text-[11px] font-semibold text-teal-600 hover:underline cursor-pointer"
+                    >
+                      Reset to All Packages
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {packages.filter((p) => p.is_active).map((pkg) => {
+                    const checked =
+                      offer.applicable_package_ids.length === 0 ||
+                      offer.applicable_package_ids.includes(pkg.id);
+                    return (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        onClick={() => toggleOfferPkg(pkg.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                          offer.applicable_package_ids.includes(pkg.id)
+                            ? 'bg-teal-600 text-white border-teal-600'
+                            : offer.applicable_package_ids.length === 0
+                              ? 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-teal-200 dark:border-teal-800'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {checked ? '✓ ' : ''}{pkg.name} ({formatINR(pkg.fee)})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -287,7 +585,7 @@ export const SettingsPage: React.FC = () => {
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
         <button
-          onClick={() => setActiveTab('packages')}
+          onClick={() => handleSelectTab('packages')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeTab === 'packages'
               ? 'bg-teal-600 text-white shadow-xs'
@@ -299,7 +597,19 @@ export const SettingsPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('profile')}
+          onClick={() => handleSelectTab('offers')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            activeTab === 'offers'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Tag className="w-4 h-4" />
+          <span>Special Offers ({offers.filter((o) => o.status === 'published').length}/{offers.length})</span>
+        </button>
+
+        <button
+          onClick={() => handleSelectTab('profile')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeTab === 'profile'
               ? 'bg-teal-600 text-white shadow-xs'
@@ -311,7 +621,7 @@ export const SettingsPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('rules')}
+          onClick={() => handleSelectTab('rules')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeTab === 'rules'
               ? 'bg-teal-600 text-white shadow-xs'
@@ -323,7 +633,7 @@ export const SettingsPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('staff')}
+          onClick={() => handleSelectTab('staff')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeTab === 'staff'
               ? 'bg-teal-600 text-white shadow-xs'
@@ -335,7 +645,7 @@ export const SettingsPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('logs')}
+          onClick={() => handleSelectTab('logs')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeTab === 'logs'
               ? 'bg-teal-600 text-white shadow-xs'
@@ -347,7 +657,7 @@ export const SettingsPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('landing')}
+          onClick={() => handleSelectTab('landing')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeTab === 'landing'
               ? 'bg-teal-600 text-white shadow-xs'
@@ -651,6 +961,287 @@ export const SettingsPage: React.FC = () => {
                 <li>Their permissions will automatically restrict them from Expenses, Reports, and Settings.</li>
               </ul>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB CONTENT: DEDICATED SPECIAL OFFERS QUICK TOGGLE & EDITOR */}
+      {activeTab === 'offers' && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Tag className="w-5 h-5 text-teal-600" />
+                <span>Special Offers Toggle &amp; Editor</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Control whether the Offers section appears on the website and toggle individual offers Live or Draft.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                Public Offers Section: {landingConfig.sections.offers !== false ? 'ON' : 'OFF'}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={landingConfig.sections.offers !== false}
+                onClick={() => handleToggleSection('offers')}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                  landingConfig.sections.offers !== false ? 'bg-teal-600' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                    landingConfig.sections.offers !== false ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {offerError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+              <span>{offerError}</span>
+              <button
+                type="button"
+                onClick={() => setOfferError('')}
+                className="text-rose-500 hover:underline text-[11px] font-bold"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            {offers.map((offer) => {
+              const isPublished = offer.status === 'published';
+              const updateLocalOfferField = (patch: Partial<LandingOfferConfig>) => {
+                setOffers((prev) =>
+                  prev.map((item) => (item.id === offer.id ? { ...item, ...patch } : item))
+                );
+              };
+              const handleSaveSingleOffer = (targetStatus?: 'draft' | 'published') => {
+                setOfferError('');
+                try {
+                  const saved = db.updateOffer(
+                    offer.id,
+                    {
+                      ...offer,
+                      status: targetStatus ?? offer.status,
+                    },
+                    role
+                  );
+                  setOffers(db.getOffers());
+                  setLandingConfig(db.getLandingConfig());
+                  setSaveMessage(
+                    `Offer "${saved.title}" saved (${saved.status === 'published' ? 'Published live' : 'Saved as Draft'}).`
+                  );
+                  setTimeout(() => setSaveMessage(''), 3000);
+                } catch (err) {
+                  setOfferError(err instanceof Error ? err.message : 'Unable to save offer.');
+                }
+              };
+              const toggleOfferPkg = (pkgId: string) => {
+                const current = offer.applicable_package_ids || [];
+                const next = current.includes(pkgId)
+                  ? current.filter((id) => id !== pkgId)
+                  : [...current, pkgId];
+                updateLocalOfferField({ applicable_package_ids: next });
+              };
+
+              return (
+                <div
+                  key={offer.id}
+                  className={`p-4 sm:p-5 rounded-2xl border space-y-4 transition ${
+                    isPublished
+                      ? 'border-teal-200 dark:border-teal-800/80 bg-teal-50/20 dark:bg-teal-950/10'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="font-bold text-sm text-slate-900 dark:text-white">
+                        {offer.title}
+                      </span>
+                      <Badge variant={isPublished ? 'green' : 'grey'} size="sm">
+                        {isPublished ? 'Published (Public)' : 'Draft (Private)'}
+                      </Badge>
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        ?offer={offer.slug}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                          {isPublished ? 'Live' : 'Draft'}
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isPublished}
+                          aria-label={`Toggle ${offer.title}`}
+                          onClick={() => handleSaveSingleOffer(isPublished ? 'draft' : 'published')}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                            isPublished ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                              isPublished ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveSingleOffer()}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>Save Offer</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        Offer Title
+                      </label>
+                      <input
+                        type="text"
+                        value={offer.title}
+                        onChange={(e) => updateLocalOfferField({ title: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        Badge Label
+                      </label>
+                      <input
+                        type="text"
+                        value={offer.badge}
+                        onChange={(e) => updateLocalOfferField({ badge: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    {offer.benefit_type === 'percentage_discount' && (
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Discount Percentage (%)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={offer.discount_percent ?? 0}
+                          onChange={(e) =>
+                            updateLocalOfferField({ discount_percent: Number(e.target.value) })
+                          }
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                        />
+                      </div>
+                    )}
+                    {offer.benefit_type === 'fixed_discount' && (
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Fixed Discount per Learner (₹) *Required to publish
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={50}
+                          value={offer.discount_amount ?? 0}
+                          onChange={(e) =>
+                            updateLocalOfferField({ discount_amount: Number(e.target.value) })
+                          }
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        Public Wording / Description
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={offer.description}
+                        onChange={(e) => updateLocalOfferField({ description: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        Eligibility Rules
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={offer.eligibility}
+                        onChange={(e) => updateLocalOfferField({ eligibility: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        Snapshot Terms Summary
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={offer.terms}
+                        onChange={(e) => updateLocalOfferField({ terms: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Applicable Packages ({offer.applicable_package_ids.length === 0 ? 'All Active Packages' : `${offer.applicable_package_ids.length} selected`})
+                      </span>
+                      {offer.applicable_package_ids.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => updateLocalOfferField({ applicable_package_ids: [] })}
+                          className="text-[11px] font-semibold text-teal-600 hover:underline cursor-pointer"
+                        >
+                          Reset to All Packages
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {packages.filter((p) => p.is_active).map((pkg) => {
+                        const checked =
+                          offer.applicable_package_ids.length === 0 ||
+                          offer.applicable_package_ids.includes(pkg.id);
+                        return (
+                          <button
+                            key={pkg.id}
+                            type="button"
+                            onClick={() => toggleOfferPkg(pkg.id)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                              offer.applicable_package_ids.includes(pkg.id)
+                                ? 'bg-teal-600 text-white border-teal-600'
+                                : offer.applicable_package_ids.length === 0
+                                  ? 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-teal-200 dark:border-teal-800'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            {checked ? '✓ ' : ''}{pkg.name} ({formatINR(pkg.fee)})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -1072,278 +1663,46 @@ export const SettingsPage: React.FC = () => {
           </form>
 
           {/* 4. Offers & Promotions CMS */}
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-teal-600" />
-                  <span>4. Special Offers &amp; Promotions CMS</span>
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Only <strong>Published</strong> offers are visible on the public landing page and valid in campaign links. Draft offers stay private and existing student agreements retain their snapshot terms.
-                </p>
-              </div>
-              <Badge variant="teal" size="sm">
-                {offers.filter((o) => o.status === 'published').length} Published / {offers.length} Total
-              </Badge>
+          {renderOffersCmsPanel('4. Special Offers & Promotions CMS')}
+        </div>
+      )}
+
+      {/* TAB CONTENT: DEDICATED SPECIAL OFFERS QUICK TOGGLE & EDITOR */}
+      {activeTab === 'offers' && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Tag className="w-5 h-5 text-teal-600" />
+                <span>Special Offers Toggle &amp; Editor</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Control whether the Offers section appears on the website and toggle individual offers Live or Draft.
+              </p>
             </div>
-
-            {offerError && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
-                <span>{offerError}</span>
-                <button
-                  type="button"
-                  onClick={() => setOfferError('')}
-                  className="text-rose-500 hover:underline text-[11px] font-bold"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
-
-            <div className="space-y-4">
-              {offers.map((offer) => {
-                const isPublished = offer.status === 'published';
-                const updateLocalOfferField = (patch: Partial<LandingOfferConfig>) => {
-                  setOffers((prev) =>
-                    prev.map((item) => (item.id === offer.id ? { ...item, ...patch } : item))
-                  );
-                };
-                const handleSaveSingleOffer = (targetStatus?: 'draft' | 'published') => {
-                  setOfferError('');
-                  try {
-                    const saved = db.updateOffer(
-                      offer.id,
-                      {
-                        ...offer,
-                        status: targetStatus ?? offer.status,
-                      },
-                      role
-                    );
-                    setOffers(db.getOffers());
-                    setLandingConfig(db.getLandingConfig());
-                    setSaveMessage(
-                      `Offer "${saved.title}" saved (${saved.status === 'published' ? 'Published live' : 'Saved as Draft'}).`
-                    );
-                    setTimeout(() => setSaveMessage(''), 3000);
-                  } catch (err) {
-                    setOfferError(err instanceof Error ? err.message : 'Unable to save offer.');
-                  }
-                };
-                const toggleOfferPkg = (pkgId: string) => {
-                  const current = offer.applicable_package_ids || [];
-                  const next = current.includes(pkgId)
-                    ? current.filter((id) => id !== pkgId)
-                    : [...current, pkgId];
-                  updateLocalOfferField({ applicable_package_ids: next });
-                };
-
-                return (
-                  <div
-                    key={offer.id}
-                    className={`p-4 sm:p-5 rounded-2xl border space-y-4 transition ${
-                      isPublished
-                        ? 'border-teal-200 dark:border-teal-800/80 bg-teal-50/20 dark:bg-teal-950/10'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className="font-bold text-sm text-slate-900 dark:text-white">
-                          {offer.title}
-                        </span>
-                        <Badge variant={isPublished ? 'green' : 'grey'} size="sm">
-                          {isPublished ? 'Published (Public)' : 'Draft (Private)'}
-                        </Badge>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
-                          ?offer={offer.slug}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleSaveSingleOffer(isPublished ? 'draft' : 'published')}
-                          className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition cursor-pointer ${
-                            isPublished
-                              ? 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                              : 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700'
-                          }`}
-                        >
-                          {isPublished ? 'Move to Draft' : 'Publish Live'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSaveSingleOffer()}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white cursor-pointer"
-                        >
-                          <Save className="w-3.5 h-3.5" />
-                          <span>Save Offer</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          Offer Title
-                        </label>
-                        <input
-                          type="text"
-                          value={offer.title}
-                          onChange={(e) => updateLocalOfferField({ title: e.target.value })}
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          Badge Label
-                        </label>
-                        <input
-                          type="text"
-                          value={offer.badge}
-                          onChange={(e) => updateLocalOfferField({ badge: e.target.value })}
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-
-                      {offer.benefit_type === 'percentage_discount' && (
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                            Discount Percentage (%)
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={offer.discount_percent ?? 0}
-                            onChange={(e) =>
-                              updateLocalOfferField({ discount_percent: Number(e.target.value) })
-                            }
-                            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
-                          />
-                        </div>
-                      )}
-
-                      {offer.benefit_type === 'fixed_discount' && (
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                            Fixed Discount per Learner (₹) *Required to publish
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            step={50}
-                            value={offer.discount_amount ?? 0}
-                            onChange={(e) =>
-                              updateLocalOfferField({ discount_amount: Number(e.target.value) })
-                            }
-                            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
-                          />
-                        </div>
-                      )}
-
-                      {(offer.benefit_type === 'installment_plan' ||
-                        offer.benefit_type === 'schedule_change' ||
-                        offer.benefit_type === 'route_practice') && (
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                            Benefit Type
-                          </label>
-                          <div className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-semibold">
-                            {offer.benefit_type === 'installment_plan'
-                              ? '50% Start + 50% Mid-Course (No Fee Change)'
-                              : offer.benefit_type === 'schedule_change'
-                                ? 'One-Time Lesson Reschedule (≥24h Notice)'
-                                : 'Everyday Route Practice (Regular Duration)'}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          Public Wording / Description
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={offer.description}
-                          onChange={(e) => updateLocalOfferField({ description: e.target.value })}
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          Eligibility Rules
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={offer.eligibility}
-                          onChange={(e) => updateLocalOfferField({ eligibility: e.target.value })}
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          Snapshot Terms Summary
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={offer.terms}
-                          onChange={(e) => updateLocalOfferField({ terms: e.target.value })}
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                          Applicable Packages ({offer.applicable_package_ids.length === 0 ? 'All Active Packages' : `${offer.applicable_package_ids.length} selected`})
-                        </span>
-                        {offer.applicable_package_ids.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => updateLocalOfferField({ applicable_package_ids: [] })}
-                            className="text-[11px] font-semibold text-teal-600 hover:underline cursor-pointer"
-                          >
-                            Reset to All Packages
-                          </button>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {packages.filter((p) => p.is_active).map((pkg) => {
-                          const checked =
-                            offer.applicable_package_ids.length === 0 ||
-                            offer.applicable_package_ids.includes(pkg.id);
-                          return (
-                            <button
-                              key={pkg.id}
-                              type="button"
-                              onClick={() => toggleOfferPkg(pkg.id)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
-                                offer.applicable_package_ids.includes(pkg.id)
-                                  ? 'bg-teal-600 text-white border-teal-600'
-                                  : offer.applicable_package_ids.length === 0
-                                    ? 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-teal-200 dark:border-teal-800'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
-                              }`}
-                            >
-                              {checked ? '✓ ' : ''}{pkg.name} ({formatINR(pkg.fee)})
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                Public Offers Section: {landingConfig.sections.offers !== false ? 'ON' : 'OFF'}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={landingConfig.sections.offers !== false}
+                onClick={() => handleToggleSection('offers')}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                  landingConfig.sections.offers !== false ? 'bg-teal-600' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                    landingConfig.sections.offers !== false ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
           </div>
+
+          {renderOffersCmsPanel('Special Offers & Promotions CMS')}
         </div>
       )}
 
