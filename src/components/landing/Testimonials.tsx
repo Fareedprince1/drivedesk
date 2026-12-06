@@ -1,5 +1,5 @@
 import React from 'react';
-import { Star, MessageSquareQuote, CheckCircle2 } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { LANDING_DATA } from '../../data/landingData';
 import type { LandingTestimonialConfig } from '../../types';
 
@@ -8,68 +8,47 @@ interface TestimonialsProps {
 }
 
 export const Testimonials: React.FC<TestimonialsProps> = ({ testimonials: passedTestimonials }) => {
-  const testimonials = passedTestimonials && passedTestimonials.length > 0 ? passedTestimonials : LANDING_DATA.testimonials;
+  const testimonials =
+    passedTestimonials && passedTestimonials.length > 0
+      ? passedTestimonials
+      : LANDING_DATA.testimonials;
 
   return (
-    <section id="testimonials" className="py-20 md:py-28 bg-slate-900 text-white relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-900/50 border border-blue-700/60 text-blue-300 text-xs font-semibold uppercase tracking-wider">
-            <MessageSquareQuote className="w-3.5 h-3.5 text-amber-400" />
-            <span>Student Experiences</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">
-            Hear From Our Learners
-          </h2>
-          <p className="text-base sm:text-lg text-slate-300">
-            Real feedback from graduates who learned to drive independently and passed their RTO driving tests.
+    <section id="testimonials" className="bg-[#effbfa] text-[#14383b] scroll-mt-16">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-16">
+        <div className="max-w-2xl mb-8 space-y-2">
+          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+            STUDENT EXPERIENCES
           </p>
+          <h2 className="text-[28px] sm:text-[36px] font-bold text-[#14383b]">
+            Hear from our learners
+          </h2>
         </div>
 
-        {/* Testimonials Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {testimonials.map((test) => (
             <div
               key={test.id}
-              className="p-6 rounded-2xl bg-slate-800/80 border border-slate-700 hover:border-amber-400/40 transition-all flex flex-col justify-between space-y-5 shadow-lg group relative"
+              className="p-6 rounded-[16px] bg-white border border-[#d6e7e6] flex flex-col justify-between gap-4"
             >
-              {/* Verified Badge */}
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 uppercase flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                  <span>Verified Graduate</span>
-                </span>
-                <span className="text-[11px] text-slate-400 font-medium">
-                  {test.date}
-                </span>
-              </div>
-
-              {/* Star Rating */}
-              <div className="flex items-center gap-1">
-                {[...Array(test.rating)].map((_, i) => (
-                  <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                ))}
-              </div>
-
-              {/* Comment text */}
-              <blockquote className="text-sm text-slate-300 italic leading-relaxed flex-1">
-                &ldquo;{test.comment}&rdquo;
-              </blockquote>
-
-              {/* Author Info */}
-              <div className="pt-4 border-t border-slate-700/80 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-700 to-indigo-600 text-white font-bold text-sm flex items-center justify-center border border-blue-400/40 shrink-0">
-                  {test.author.charAt(0)}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-white group-hover:text-amber-400 transition-colors truncate">
-                    {test.author}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-0.5">
+                    {[...Array(test.rating)].map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 fill-[#11656b] text-[#11656b]" />
+                    ))}
                   </div>
-                  <div className="text-[11px] text-slate-400 truncate">
-                    {test.role} &bull; <span className="text-blue-300 font-medium">{test.course}</span>
-                  </div>
+                  <span className="text-[11px] text-[#48686b]">{test.date}</span>
                 </div>
+                <p className="text-[13px] text-[#14383b] leading-[1.5]">
+                  “{test.comment}”
+                </p>
+              </div>
+              <div className="pt-3 border-t border-[#d6e7e6]">
+                <p className="text-[13px] font-semibold text-[#14383b]">{test.author}</p>
+                <p className="text-[11px] text-[#48686b]">
+                  {test.role} · {test.course}
+                </p>
               </div>
             </div>
           ))}

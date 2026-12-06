@@ -1,7 +1,7 @@
 import React from 'react';
-import { Calendar, Clock, Check, ArrowRight, Sparkles } from 'lucide-react';
 import { LANDING_DATA } from '../../data/landingData';
 import type { LandingCourseConfig } from '../../types';
+import { Button } from '../common/Button';
 
 interface CoursesProps {
   onSelectCourse?: (courseTitle: string) => void;
@@ -22,130 +22,73 @@ export const Courses: React.FC<CoursesProps> = ({ onSelectCourse, courses: passe
   };
 
   return (
-    <section id="courses" className="py-20 md:py-28 bg-slate-900 text-white relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-900/60 border border-blue-700/60 text-blue-300 text-xs font-semibold uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>Structured Training Programs</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">
-            Comprehensive Driving Courses
+    <section id="courses" className="bg-[#effbfa] text-[#14383b] scroll-mt-16">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-16 flex flex-col gap-7">
+        {/* Section Intro */}
+        <div className="flex flex-col gap-2.5 max-w-2xl">
+          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+            FIND YOUR STARTING POINT
+          </p>
+          <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.2] text-[#14383b]">
+            Your course. Your next chapter.
           </h2>
-          <p className="text-base sm:text-lg text-slate-300">
-            Tailored step-by-step curricula for absolute beginners, two-wheeler riders, and licensed drivers seeking confidence.
+          <p className="text-[16px] leading-[1.45] text-[#48686b]">
+            Compare the full package fee and class count. Choose a course, then talk to GEM.
           </p>
         </div>
 
-        {/* Course Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-stretch">
-          {courseList.map((course) => {
-            const isFeatured = course.isPopular;
+        {/* Course Cards Grid (4-column on desktop matching Figma) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+          {courseList.map((course, idx) => {
+            const categoryLabel =
+              course.badge && course.badge.includes('/')
+                ? course.badge
+                : `0${idx + 1}  /  ${(course.badge || 'TRAINING').toUpperCase()}`;
 
             return (
               <div
                 key={course.id}
-                className={`flex flex-col rounded-2xl overflow-hidden transition-all duration-300 group ${
-                  isFeatured
-                    ? 'bg-slate-800/90 border-2 border-amber-400 shadow-xl shadow-amber-500/10 lg:-translate-y-2'
-                    : 'bg-slate-800/60 border border-slate-700/80 hover:border-blue-500/60 shadow-lg'
-                }`}
+                className="bg-white border border-[#d6e7e6] rounded-[16px] p-6 flex flex-col justify-between gap-4 hover:border-[#9adfda] transition-colors"
               >
-                {/* Course Photo with Overlay Badge */}
-                <div className="relative h-48 overflow-hidden bg-slate-900">
-                  <img
-                    src={course.imageUrl}
-                    alt={course.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent" />
+                <div className="flex flex-col gap-4">
+                  <p className="text-[10px] font-bold tracking-[1.1px] uppercase text-[#11656b]">
+                    {categoryLabel}
+                  </p>
 
-                  {/* Badge */}
-                  <div className="absolute top-3 left-3">
-                    <span
-                      className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${
-                        isFeatured
-                          ? 'bg-amber-400 text-slate-950 shadow-md'
-                          : 'bg-blue-900/90 text-blue-200 border border-blue-700/60'
-                      }`}
-                    >
-                      {course.badge}
-                    </span>
+                  <h3 className="text-[20px] font-semibold leading-[1.35] text-[#14383b] min-h-[56px]">
+                    {course.title}
+                  </h3>
+
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    <p className="text-[13px] font-medium text-[#48686b]">
+                      {course.sessions}
+                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[32px] font-bold leading-[1.2] text-[#14383b]">
+                        {course.fee}
+                      </span>
+                      <span className="text-[11px] text-[#48686b]">total fee</span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Course Content Details */}
-                <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-6">
-                  <div className="space-y-4">
-                    <h3 className="text-xl sm:text-2xl font-bold text-white group-hover:text-amber-400 transition-colors">
-                      {course.title}
-                    </h3>
-                    <p className="text-sm text-slate-300 leading-relaxed">
-                      {course.description}
-                    </p>
-
-                    {/* Duration & Sessions Metadata */}
-                    <div className="grid grid-cols-1 gap-2.5 py-3 border-y border-slate-700/60 text-xs sm:text-sm text-slate-200">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>Duration: <strong className="text-white">{course.duration}</strong></span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-blue-400 shrink-0" />
-                        <span>Sessions: <strong className="text-white">{course.sessions}</strong></span>
-                      </div>
-                    </div>
-
-                    {/* Features checklist */}
-                    <div className="space-y-2 pt-1">
-                      <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                        Key Inclusions:
-                      </div>
-                      <ul className="space-y-2">
-                        {course.features.map((feat, idx) => (
-                          <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-300">
-                            <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                              <Check className="w-3 h-3" />
-                            </span>
-                            <span>{feat}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  {/* Fee Placeholder and Enquire CTA */}
-                  <div className="pt-4 border-t border-slate-700/80 space-y-4">
-                    <div className="flex items-baseline justify-between">
-                      <div>
-                        <span className="text-[11px] text-slate-400 block uppercase font-medium">Estimated Fee</span>
-                        <span className="text-2xl font-black text-amber-400">{course.fee}</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400 bg-slate-900 px-2 py-1 rounded border border-slate-700">
-                        All-Inclusive
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleEnquire(course.title)}
-                      className={`w-full py-3.5 px-5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${
-                        isFeatured
-                          ? 'bg-amber-400 text-slate-950 hover:bg-amber-300 shadow-md shadow-amber-500/20'
-                          : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-600/20'
-                      }`}
-                    >
-                      <span>Enquire for this Course</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
+                <div className="pt-2">
+                  <Button
+                    variant="primary"
+                    fullWidth
+                    onClick={() => handleEnquire(course.title)}
+                  >
+                    Enquire about this course
+                  </Button>
                 </div>
               </div>
             );
           })}
         </div>
+
+        <p className="text-[12px] text-[#48686b] leading-[1.4]">
+          All amounts shown are total package fees. Ask GEM about timings and enrolment details.
+        </p>
       </div>
     </section>
   );

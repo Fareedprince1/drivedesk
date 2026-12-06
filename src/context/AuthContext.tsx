@@ -26,6 +26,7 @@ interface AuthContextType {
     adminEmail?: string
   ) => Promise<AuthResponse>;
   logout: () => Promise<void>;
+  loginAsDemo: (role: UserRole) => void;
   isSupabaseConnected: boolean;
 }
 
@@ -367,6 +368,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const loginAsDemo = (demoRole: UserRole) => {
+    const profile: UserProfile =
+      demoRole === 'admin'
+        ? {
+            id: 'demo-admin-kavya',
+            email: 'kavya@drive.example',
+            name: 'Kavya Rao',
+            role: 'admin',
+            schoolAdminId: 'demo-admin-kavya',
+            adminEmail: 'kavya@drive.example',
+          }
+        : {
+            id: 'demo-staff-reception',
+            email: 'staff@drive.example',
+            name: 'Reception Desk',
+            role: 'staff',
+            schoolAdminId: 'demo-admin-kavya',
+            adminEmail: 'kavya@drive.example',
+          };
+    db.setActiveUser(profile.id, profile.schoolAdminId);
+    db.ensureInitialized(false, false);
+    setUser(profile);
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(profile));
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -379,6 +405,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         signup,
         logout,
+        loginAsDemo,
         isSupabaseConnected: isSupabaseConfigured,
       }}
     >

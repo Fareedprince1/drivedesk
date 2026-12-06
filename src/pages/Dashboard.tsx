@@ -1,38 +1,30 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Users,
   Calendar,
-  CreditCard,
   AlertCircle,
-  GraduationCap,
   Car,
   FileCheck2,
-  TrendingUp,
   Clock,
   ArrowRight,
   CheckCircle2,
-  XCircle,
-  Phone,
-  MessageSquare,
-  Sparkles,
-  ShieldCheck,
-  TrendingDown,
-  DollarSign,
-  AlertTriangle,
   FileText,
   RefreshCw,
   Tag,
+  Users,
+  GraduationCap,
 } from 'lucide-react';
 import type { LandingOfferConfig, RenewalCase } from '../types';
 import { db } from '../lib/storage';
 import { formatINR, formatDate, formatTime12, formatPhone, getWhatsAppUrl, getTodayIST } from '../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../components/common/Badge';
+import { Button } from '../components/common/Button';
+import { Modal } from '../components/common/Modal';
 import { useAuth } from '../context/AuthContext';
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { isAdmin, role } = useAuth();
+  const { user, isAdmin, role } = useAuth();
   const [refreshKey, setRefreshKey] = useState(0);
   const [renewalTab, setRenewalTab] = useState<'due' | 'unknown'>('due');
   const [completingCase, setCompletingCase] = useState<RenewalCase | null>(null);
@@ -53,6 +45,8 @@ export const Dashboard: React.FC = () => {
     };
   }, []);
 
+  void refreshKey;
+
   const today = getTodayIST();
   const candidates = db.getCandidatesWithStats();
   const appointments = db.getAppointments();
@@ -62,7 +56,7 @@ export const Dashboard: React.FC = () => {
   const instructors = db.getInstructors();
   const rtoList = db.getRTORecords();
   const notes = db.getCandidateNotes();
-  const settings = db.getSettings();
+  const enquiries = db.getEnquiries();
   const dueRenewals = isAdmin ? db.getDueRenewalCases() : [];
   const unknownRenewals = isAdmin ? db.getUnknownExpiryRenewalCases() : [];
   const adminOffers = isAdmin ? db.getOffers() : [];
@@ -129,23 +123,15 @@ export const Dashboard: React.FC = () => {
     }
   };
 
-  // 12 Top Statistics
-  const totalCandidates = candidates.length;
   const activeCandidates = candidates.filter((c) => c.status === 'active').length;
-  const completedCandidates = candidates.filter((c) => c.status === 'completed').length;
-
-  const todayAppointments = appointments.filter((a) => a.appointment_date === today && !a.deleted_at);
-  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-  const tomorrowAppointments = appointments.filter((a) => a.appointment_date === tomorrowStr && !a.deleted_at);
+  const todayAppointments = appointments
+    .filter((a) => a.appointment_date === today && !a.deleted_at)
+    .sort((a, b) => a.start_time.localeCompare(b.start_time));
 
   const pendingPaymentsList = candidates.filter((c) => (c.stats?.balance || 0) > 0);
   const totalPendingBalance = pendingPaymentsList.reduce((sum, c) => sum + (c.stats?.balance || 0), 0);
 
-  // Collections
-  const todayPayments = payments.filter((p) => p.payment_date === today);
-  const todayCollection = todayPayments.reduce((sum, p) => (p.is_reversal ? sum - p.amount : sum + p.amount), 0);
-
-  const thisMonthStr = today.substring(0, 7); // "2026-10"
+  const thisMonthStr = today.substring(0, 7);
   const thisMonthPayments = payments.filter((p) => p.payment_date.startsWith(thisMonthStr));
   const thisMonthCollection = thisMonthPayments.reduce((sum, p) => (p.is_reversal ? sum - p.amount : sum + p.amount), 0);
 
@@ -153,21 +139,20 @@ export const Dashboard: React.FC = () => {
   const thisMonthTotalExpense = thisMonthExpenses.reduce((sum, e) => sum + e.amount, 0);
   const thisMonthNet = thisMonthCollection - thisMonthTotalExpense;
 
-  // Driving tests this week
   const upcomingTests = rtoList.filter((r) => r.test_date && r.test_date >= today);
+  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
   const testsTomorrow = rtoList.filter((r) => r.test_date === tomorrowStr);
 
-  // Instructors and vehicles
   const instructorsAvailable = instructors.filter((i) => i.status === 'active').length;
   const vehiclesAvailable = vehicles.filter((v) => v.status === 'available').length;
-  const vehiclesService = vehicles.filter((v) => v.status === 'service').length;
 
-  // 6 Months financial data for admin bar chart
   const financialHistory = db.getMonthlyFinancialHistory();
   const maxMonthlyVal = Math.max(...financialHistory.map((m) => Math.max(m.income, m.expense)), 10000);
 
-  // Alerts
   const dueFollowUps = notes.filter((n) => !n.is_done && n.follow_up_date && n.follow_up_date <= today);
+  const newEnquiriesCount = enquiries.filter((e) => e.status === 'new').length;
+  const contactedEnquiriesCount = enquiries.filter((e) => e.status === 'contacted').length;
+
   const expiringVehicles = vehicles.filter((v) => {
     const thirtyDaysLater = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
     return (
@@ -176,585 +161,606 @@ export const Dashboard: React.FC = () => {
       (v.fitness_expiry && v.fitness_expiry <= thirtyDaysLater)
     );
   });
-  const expiringInstructors = instructors.filter((i) => {
-    const sixtyDaysLater = new Date(Date.now() + 60 * 86400000).toISOString().split('T')[0];
-    return i.licence_expiry && i.licence_expiry <= sixtyDaysLater;
-  });
 
-  // Quick Action for today's appointment status
   const handleQuickStatus = (appId: string, status: 'completed' | 'absent') => {
     db.updateAppointmentStatus(appId, status, undefined, role);
     setRefreshKey((k) => k + 1);
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Friendly Summary Line at top */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-teal-50 via-teal-50/40 to-white dark:from-teal-950/40 dark:via-slate-900 dark:to-slate-900 border border-teal-200/60 dark:border-teal-900/40 flex items-center justify-between gap-4 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center text-white shadow-sm shrink-0">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
-              {todayAppointments.length} appointments today{isAdmin ? ` · ${pendingPaymentsList.length} pending payments` : ''} · {testsTomorrow.length > 0 ? `${testsTomorrow.length} driving tests tomorrow` : `${upcomingTests.length} upcoming driving tests`}
-            </h2>
-            <p className="text-xs text-teal-800 dark:text-teal-300 font-medium">
-              {settings.school_name} • {formatDate(today)}
-            </p>
-          </div>
-        </div>
+  // Group today's appointments by instructor
+  const groupedSchedule = React.useMemo(() => {
+    const groups = new Map<string, typeof todayAppointments>();
+    todayAppointments.forEach((app) => {
+      const list = groups.get(app.instructor_id) || [];
+      list.push(app);
+      groups.set(app.instructor_id, list);
+    });
+    return Array.from(groups.entries());
+  }, [todayAppointments]);
 
-        <div className="hidden sm:flex items-center gap-2">
-          <button
-            onClick={() => navigate('/appointments?action=book')}
-            className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-xs transition"
-          >
-            + Quick Book Class
-          </button>
-        </div>
+  const nextLesson = todayAppointments.find((a) => a.status === 'booked') || todayAppointments[0];
+  const nextCandidate = nextLesson ? candidates.find((c) => c.id === nextLesson.candidate_id) : null;
+  const nextInstructor = nextLesson ? instructors.find((i) => i.id === nextLesson.instructor_id) : null;
+  const nextVehicle = nextLesson ? vehicles.find((v) => v.id === nextLesson.vehicle_id) : null;
+
+  const firstName = (user?.name || 'Kavya').split(' ')[0];
+  const overdueRenewalsCount = dueRenewals.filter((r) => r.isOverdue).length;
+
+  const formattedFullDate = new Date(`${today}T00:00:00`).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Greeting Header (node 13:537) */}
+      <div className="flex flex-col gap-1">
+        <p className="text-[11px] font-bold tracking-[1.2px] uppercase text-[#11656b] dark:text-teal-300">
+          GEM DRIVING SCHOOL  /  BALLARI
+        </p>
+        <h1 className="text-[28px] sm:text-[36px] font-bold leading-[1.2] text-[#14383b] dark:text-white">
+          Good morning, {firstName}.
+        </h1>
+        <p className="text-[13px] text-[#48686b] dark:text-slate-400">
+          Here’s what’s moving at GEM today.
+        </p>
       </div>
 
-      {/* Top Row of Stat Cards */}
-      <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAdmin ? 'lg:grid-cols-6' : 'lg:grid-cols-4'} gap-3`}>
-        {/* Total Candidates */}
-        <div
-          onClick={() => navigate('/candidates')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-teal-500 transition cursor-pointer group"
-        >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Total Candidates</span>
-            <Users className="w-4 h-4 text-teal-600 group-hover:scale-110 transition" />
-          </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            {totalCandidates}
-          </div>
-          <div className="text-[10px] text-teal-600 font-semibold mt-0.5">
-            {activeCandidates} active students
-          </div>
-        </div>
-
-        {/* Active Candidates */}
-        <div
-          onClick={() => navigate('/candidates')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-teal-500 transition cursor-pointer group"
-        >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Completed Students</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition" />
-          </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            {completedCandidates}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
-            Licenced & passed
-          </div>
-        </div>
-
-        {/* Today's Appointments */}
-        <div
-          onClick={() => navigate('/appointments')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-teal-500 transition cursor-pointer group"
-        >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Today's Classes</span>
-            <Calendar className="w-4 h-4 text-sky-600 group-hover:scale-110 transition" />
-          </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            {todayAppointments.length}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
-            Tomorrow: {tomorrowAppointments.length} booked
-          </div>
-        </div>
-
-        {/* Pending Payments (Admin Only - Strict Privacy) */}
-        {isAdmin && (
-          <div
-            onClick={() => navigate('/pending-balance')}
-            className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-amber-500 transition cursor-pointer group"
-          >
-            <div className="flex items-center justify-between text-slate-400 mb-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider">Pending Balance</span>
-              <AlertCircle className="w-4 h-4 text-amber-500 group-hover:scale-110 transition" />
-            </div>
-            <div className="text-xl font-black text-amber-600 font-mono">
-              {formatINR(totalPendingBalance)}
-            </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">
-              {pendingPaymentsList.length} candidates pending
-            </div>
-          </div>
-        )}
-
-        {/* Today's Collection (Admin Only - Strict Privacy) */}
-        {isAdmin && (
+      {/* Top Financial Overview Cards (Admin Only, matching node 13:541) */}
+      {isAdmin ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div
             onClick={() => navigate('/payments')}
-            className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-teal-500 transition cursor-pointer group"
+            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda] transition"
           >
-            <div className="flex items-center justify-between text-slate-400 mb-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider">Today's Collection</span>
-              <CreditCard className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition" />
-            </div>
-            <div className="text-xl font-black text-emerald-600 font-mono">
-              {formatINR(todayCollection)}
-            </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">
-              Month: {formatINR(thisMonthCollection)}
-            </div>
+            <span className="text-[11px] font-bold uppercase text-[#11656b] dark:text-teal-300">
+              PAYMENTS RECEIVED
+            </span>
+            <span className="text-[26px] font-bold text-[#14383b] dark:text-white">
+              {formatINR(thisMonthCollection)}
+            </span>
+            <span className="text-[13px] text-[#48686b] dark:text-slate-400">This month</span>
           </div>
-        )}
 
-        {/* Driving Tests This Week */}
-        <div
-          onClick={() => navigate('/driving-tests')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-teal-500 transition cursor-pointer group"
-        >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Driving Tests</span>
-            <FileCheck2 className="w-4 h-4 text-purple-600 group-hover:scale-110 transition" />
+          <div
+            onClick={() => navigate('/pending-balance')}
+            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda] transition"
+          >
+            <span className="text-[11px] font-bold uppercase text-[#11656b] dark:text-teal-300">
+              PENDING BALANCE
+            </span>
+            <span className="text-[26px] font-bold text-[#14383b] dark:text-white">
+              {formatINR(totalPendingBalance)}
+            </span>
+            <span className="text-[13px] text-[#48686b] dark:text-slate-400">
+              Across {pendingPaymentsList.length} candidates
+            </span>
           </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            {upcomingTests.length}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
-            {testsTomorrow.length > 0 ? `${testsTomorrow.length} tests tomorrow` : 'RTO scheduled'}
+
+          <div
+            onClick={() => navigate('/expenses')}
+            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda] transition"
+          >
+            <span className="text-[11px] font-bold uppercase text-[#11656b] dark:text-teal-300">
+              EXPENSES
+            </span>
+            <span className="text-[26px] font-bold text-[#14383b] dark:text-white">
+              {formatINR(thisMonthTotalExpense)}
+            </span>
+            <span className="text-[13px] text-[#48686b] dark:text-slate-400">This month</span>
           </div>
         </div>
-
-        {/* Instructors Available */}
-        <div
-          onClick={() => navigate('/instructors')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-teal-500 transition cursor-pointer group"
-        >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Instructors</span>
-            <GraduationCap className="w-4 h-4 text-teal-600 group-hover:scale-110 transition" />
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div
+            onClick={() => navigate('/appointments')}
+            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda]"
+          >
+            <span className="text-[11px] font-bold uppercase text-[#11656b]">TODAY’S CLASSES</span>
+            <span className="text-[24px] font-bold text-[#14383b] dark:text-white">{todayAppointments.length}</span>
           </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            {instructorsAvailable} / {instructors.length}
+          <div
+            onClick={() => navigate('/candidates')}
+            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda]"
+          >
+            <span className="text-[11px] font-bold uppercase text-[#11656b]">ACTIVE LEARNERS</span>
+            <span className="text-[24px] font-bold text-[#14383b] dark:text-white">{activeCandidates}</span>
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
-            Available on duty
+          <div
+            onClick={() => navigate('/instructors')}
+            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda]"
+          >
+            <span className="text-[11px] font-bold uppercase text-[#11656b]">INSTRUCTORS</span>
+            <span className="text-[24px] font-bold text-[#14383b] dark:text-white">
+              {instructorsAvailable} / {instructors.length}
+            </span>
           </div>
-        </div>
-
-        {/* Vehicles Available */}
-        <div
-          onClick={() => navigate('/vehicles')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-teal-500 transition cursor-pointer group"
-        >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Vehicles Available</span>
-            <Car className="w-4 h-4 text-teal-600 group-hover:scale-110 transition" />
-          </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            {vehiclesAvailable} / {vehicles.length}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
-            Ready for lessons
-          </div>
-        </div>
-
-        {/* Vehicles Under Service */}
-        <div
-          onClick={() => navigate('/vehicles')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-teal-500 transition cursor-pointer group"
-        >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Under Service</span>
-            <AlertTriangle className="w-4 h-4 text-amber-500 group-hover:scale-110 transition" />
-          </div>
-          <div className={`text-xl font-black ${vehiclesService > 0 ? 'text-amber-600' : 'text-slate-900 dark:text-white'}`}>
-            {vehiclesService}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
-            {vehiclesService > 0 ? 'Bookings blocked' : '0 maintenance'}
+          <div
+            onClick={() => navigate('/vehicles')}
+            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda]"
+          >
+            <span className="text-[11px] font-bold uppercase text-[#11656b]">VEHICLES READY</span>
+            <span className="text-[24px] font-bold text-[#14383b] dark:text-white">
+              {vehiclesAvailable} / {vehicles.length}
+            </span>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Main Two Column Section: Today's Schedule + Alerts & Financials */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Today's Schedule */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Today's Schedule & Attendance
-              </h3>
-              <p className="text-xs text-slate-400">
-                {todayAppointments.length} classes for {formatDate(today)}. Quick attendance buttons for morning reception.
-              </p>
+      {/* Main Two-Column Grid: Schedule Column + Action Rail (node 13:554) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left: Today's Schedule */}
+        <div className="lg:col-span-8 flex flex-col gap-4">
+          <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[20px] font-semibold text-[#14383b] dark:text-white">
+                  Today’s Schedule
+                </h2>
+                <p className="text-[13px] text-[#48686b] dark:text-slate-400">
+                  {formattedFullDate} · Ballari
+                </p>
+              </div>
+              <Button variant="primary" onClick={() => navigate('/appointments?action=book')}>
+                + Book appointment
+              </Button>
             </div>
-            <button
-              onClick={() => navigate('/appointments')}
-              className="text-xs font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1"
-            >
-              <span>View Grid</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {todayAppointments.length === 0 ? (
-              <div className="text-center py-10 text-xs text-slate-400">
-                No classes booked for today. Use "+ Book Class" to schedule.
+            {groupedSchedule.length === 0 ? (
+              <div className="py-10 text-center bg-[#effbfa] dark:bg-slate-800/40 rounded-[10px] border border-[#d6e7e6] dark:border-slate-800">
+                <p className="text-[13px] font-medium text-[#48686b]">
+                  No classes scheduled for today.
+                </p>
+                <div className="mt-3">
+                  <Button variant="outline" size="sm" onClick={() => navigate('/appointments?action=book')}>
+                    Schedule a lesson
+                  </Button>
+                </div>
               </div>
             ) : (
-              todayAppointments.map((app) => {
-                const cand = candidates.find((c) => c.id === app.candidate_id);
-                const inst = instructors.find((i) => i.id === app.instructor_id);
-                const veh = vehicles.find((v) => v.id === app.vehicle_id);
-
-                return (
-                  <div key={app.id} className="py-3 flex items-center justify-between gap-3 flex-wrap">
-                    <div className="flex items-center gap-3">
-                      <div className="text-center w-16 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
-                        <div className="text-xs font-black font-mono text-slate-900 dark:text-white">
-                          {formatTime12(app.start_time)}
+              <div className="flex flex-col gap-5">
+                {groupedSchedule.map(([instructorId, apps]) => {
+                  const inst = instructors.find((i) => i.id === instructorId);
+                  return (
+                    <div key={instructorId} className="flex flex-col gap-1.5">
+                      {/* Instructor Group Heading */}
+                      <div className="flex items-center justify-between py-1">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="teal" size="sm">
+                            <Calendar className="w-3 h-3" />
+                            Instructor
+                          </Badge>
+                          <span className="text-[14px] font-semibold text-[#14383b] dark:text-white">
+                            {inst?.name || 'Instructor'}
+                          </span>
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          {app.end_time}
-                        </div>
+                        <span className="text-[12px] font-medium text-[#48686b]">
+                          {apps.length} {apps.length === 1 ? 'lesson' : 'lessons'}
+                        </span>
                       </div>
 
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            onClick={() => cand && navigate(`/candidates/${cand.id}`)}
-                            className="font-bold text-sm text-slate-900 dark:text-white hover:text-teal-600 cursor-pointer"
-                          >
-                            {cand?.full_name || 'Candidate'}
-                          </span>
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
-                            {cand?.candidate_code}
-                          </span>
-                          <Badge variant={getStatusBadgeVariant(app.status)} size="sm">
-                            {app.status}
-                          </Badge>
-                        </div>
-                        <div className="text-xs text-slate-400 mt-0.5">
-                          Instructor: <strong className="text-slate-600 dark:text-slate-300">{inst?.name}</strong> • Vehicle:{' '}
-                          <span className="font-mono">{veh?.registration_number}</span>
-                        </div>
+                      {/* Table Heading */}
+                      <div className="hidden sm:grid sm:grid-cols-12 gap-2 items-center bg-[#effbfa] dark:bg-slate-800 px-3 py-2.5 rounded-[6px] text-[12px]">
+                        <span className="col-span-2 text-[#11656b] font-medium">Time</span>
+                        <span className="col-span-3 text-[#14383b] dark:text-white font-semibold">Candidate</span>
+                        <span className="col-span-2 text-[#14383b] dark:text-slate-300">Lesson</span>
+                        <span className="col-span-2 text-[#14383b] dark:text-slate-300">Vehicle</span>
+                        <span className="col-span-3 text-right text-[11px] font-bold uppercase text-[#48686b]">
+                          STATUS / ACTION
+                        </span>
+                      </div>
+
+                      {/* Rows */}
+                      <div className="flex flex-col gap-1">
+                        {apps.map((app) => {
+                          const cand = candidates.find((c) => c.id === app.candidate_id);
+                          const veh = vehicles.find((v) => v.id === app.vehicle_id);
+                          const isUpNext = nextLesson?.id === app.id && app.status === 'booked';
+                          const stats = cand?.stats;
+
+                          return (
+                            <div
+                              key={app.id}
+                              className={`grid grid-cols-1 sm:grid-cols-12 gap-2 items-center px-3 py-2.5 rounded-[6px] text-[12px] transition ${
+                                isUpNext
+                                  ? 'bg-[#effbfa] dark:bg-slate-800/80 border border-[#d6e7e6] dark:border-slate-700'
+                                  : 'bg-white dark:bg-slate-900 hover:bg-[#effbfa]/60'
+                              }`}
+                            >
+                              <div className="sm:col-span-2 font-medium text-[#11656b]">
+                                {formatTime12(app.start_time)}
+                              </div>
+
+                              <div
+                                onClick={() => cand && navigate(`/candidates/${cand.id}`)}
+                                className="sm:col-span-3 font-semibold text-[#14383b] dark:text-white hover:text-[#11656b] cursor-pointer truncate"
+                              >
+                                {cand?.full_name || 'Candidate'}
+                              </div>
+
+                              <div className="sm:col-span-2 text-[#14383b] dark:text-slate-300">
+                                {stats
+                                  ? `Class ${Math.min(stats.classes_completed + 1, stats.total_classes)} / ${stats.total_classes}`
+                                  : 'Session'}
+                              </div>
+
+                              <div className="sm:col-span-2 text-[#48686b] dark:text-slate-400 truncate">
+                                {veh ? veh.model : '—'}
+                              </div>
+
+                              <div className="sm:col-span-3 flex items-center justify-start sm:justify-end gap-1.5 flex-wrap">
+                                {app.status === 'booked' ? (
+                                  <>
+                                    {isUpNext ? (
+                                      <Badge variant="blue" size="sm">
+                                        <Clock className="w-3 h-3" />
+                                        Up next
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="teal" size="sm">
+                                        Scheduled
+                                      </Badge>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickStatus(app.id, 'completed')}
+                                      className="px-2 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d6e7e6] text-[#11656b] hover:bg-[#d4f3f1] cursor-pointer"
+                                    >
+                                      Done
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickStatus(app.id, 'absent')}
+                                      className="px-2 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d6e7e6] text-[#9d3439] hover:bg-[#fde9e8] cursor-pointer"
+                                    >
+                                      Absent
+                                    </button>
+                                  </>
+                                ) : (
+                                  <Badge variant={getStatusBadgeVariant(app.status)} size="sm">
+                                    {app.status === 'completed' ? (
+                                      <CheckCircle2 className="w-3 h-3" />
+                                    ) : null}
+                                    {app.status === 'completed' ? 'Completed' : app.status}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-
-                    {/* Quick action buttons */}
-                    {app.status === 'booked' ? (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleQuickStatus(app.id, 'completed')}
-                          className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
-                        >
-                          Completed
-                        </button>
-                        <button
-                          onClick={() => handleQuickStatus(app.id, 'absent')}
-                          className="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition"
-                        >
-                          Absent
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-slate-400 font-medium">Recorded</span>
-                    )}
-                  </div>
-                );
-              })
+                  );
+                })}
+              </div>
             )}
           </div>
-        </div>
 
-        {/* Right 1 Col: Alerts Panel & Monthly Financial Summary */}
-        <div className="space-y-6">
-          {/* Action Alerts Panel */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs">
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Action Alerts Panel
-              </h3>
-              <p className="text-xs text-slate-400">Expiring documents & pending actions</p>
+          {/* Operational Snapshot Row */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div
+              onClick={() => navigate('/candidates')}
+              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#9adfda]"
+            >
+              <div className="flex items-center justify-between text-[#11656b] mb-1">
+                <span className="text-[11px] font-bold uppercase">Candidates</span>
+                <Users className="w-4 h-4" />
+              </div>
+              <p className="text-[20px] font-bold text-[#14383b] dark:text-white">{candidates.length}</p>
+              <p className="text-[11px] text-[#48686b]">{activeCandidates} active</p>
             </div>
 
-            <div className="space-y-2.5">
-              {/* Due Follow-ups Today */}
-              {dueFollowUps.length > 0 && (
-                <div className="p-3 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900 flex items-start gap-2.5 text-xs">
-                  <FileText className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold text-teal-900 dark:text-teal-200">
-                      {dueFollowUps.length} Candidate Follow-up(s) Due
-                    </div>
-                    <p className="text-[11px] text-teal-700 dark:text-teal-400 mt-0.5">
-                      Call student regarding remaining fees or test documents.
-                    </p>
-                  </div>
-                </div>
-              )}
+            <div
+              onClick={() => navigate('/instructors')}
+              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#9adfda]"
+            >
+              <div className="flex items-center justify-between text-[#11656b] mb-1">
+                <span className="text-[11px] font-bold uppercase">Instructors</span>
+                <GraduationCap className="w-4 h-4" />
+              </div>
+              <p className="text-[20px] font-bold text-[#14383b] dark:text-white">
+                {instructorsAvailable}/{instructors.length}
+              </p>
+              <p className="text-[11px] text-[#48686b]">On duty</p>
+            </div>
 
-              {/* Expiring Vehicle Documents */}
-              {expiringVehicles.length > 0 && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 flex items-start gap-2.5 text-xs">
-                  <Car className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold text-rose-900 dark:text-rose-200">
-                      Vehicle Document Expiry (&lt;30 Days)
-                    </div>
-                    <p className="text-[11px] text-rose-700 dark:text-rose-400 mt-0.5">
-                      KA-03-CD-5678 (Insurance / Pollution renewal required).
-                    </p>
-                    <button
-                      onClick={() => navigate('/vehicles')}
-                      className="text-[11px] font-bold text-rose-900 dark:text-rose-300 underline mt-1 block"
-                    >
-                      View Vehicle Fleet →
-                    </button>
-                  </div>
-                </div>
-              )}
+            <div
+              onClick={() => navigate('/vehicles')}
+              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#9adfda]"
+            >
+              <div className="flex items-center justify-between text-[#11656b] mb-1">
+                <span className="text-[11px] font-bold uppercase">Vehicles</span>
+                <Car className="w-4 h-4" />
+              </div>
+              <p className="text-[20px] font-bold text-[#14383b] dark:text-white">
+                {vehiclesAvailable}/{vehicles.length}
+              </p>
+              <p className="text-[11px] text-[#48686b]">Available</p>
+            </div>
 
-              {/* Pending Balances alert (Admin Only) */}
-              {isAdmin && pendingPaymentsList.length > 0 && (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 flex items-start gap-2.5 text-xs">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold text-amber-900 dark:text-amber-200">
-                      {pendingPaymentsList.length} Pending Payments ({formatINR(totalPendingBalance)})
-                    </div>
-                    <button
-                      onClick={() => navigate('/pending-balance')}
-                      className="text-[11px] font-bold text-amber-900 dark:text-amber-300 underline mt-1 block"
-                    >
-                      Open Recovery Desk →
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Driving Tests Tomorrow */}
-              {testsTomorrow.length > 0 && (
-                <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-900 flex items-start gap-2.5 text-xs">
-                  <FileCheck2 className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold text-purple-900 dark:text-purple-200">
-                      {testsTomorrow.length} Driving Tests Tomorrow
-                    </div>
-                    <p className="text-[11px] text-purple-700 dark:text-purple-400 mt-0.5">
-                      Verify candidate RTO file and assign test escort car.
-                    </p>
-                  </div>
-                </div>
-              )}
+            <div
+              onClick={() => navigate('/driving-tests')}
+              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#9adfda]"
+            >
+              <div className="flex items-center justify-between text-[#11656b] mb-1">
+                <span className="text-[11px] font-bold uppercase">Driving Tests</span>
+                <FileCheck2 className="w-4 h-4" />
+              </div>
+              <p className="text-[20px] font-bold text-[#14383b] dark:text-white">{upcomingTests.length}</p>
+              <p className="text-[11px] text-[#48686b]">
+                {testsTomorrow.length > 0 ? `${testsTomorrow.length} tomorrow` : 'Upcoming'}
+              </p>
             </div>
           </div>
 
-          {/* Admin-only Renewals Due Panel */}
+          {/* Admin 6-Month Revenue Overview */}
           {isAdmin && (
+            <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-[16px] font-semibold text-[#14383b] dark:text-white">
+                    Monthly Profit &amp; Loss
+                  </h3>
+                  <p className="text-[12px] text-[#48686b]">Revenue vs expenses for the current month</p>
+                </div>
+                <Badge variant="teal" size="sm">Admin</Badge>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 p-3 rounded-[8px] bg-[#effbfa] dark:bg-slate-800/60 text-center">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-[#48686b]">Revenue</span>
+                  <div className="text-[14px] font-bold text-[#11656b] mt-0.5">{formatINR(thisMonthCollection)}</div>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-[#48686b]">Expenses</span>
+                  <div className="text-[14px] font-bold text-[#9d3439] mt-0.5">{formatINR(thisMonthTotalExpense)}</div>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-[#48686b]">Net Margin</span>
+                  <div className={`text-[14px] font-bold mt-0.5 ${thisMonthNet >= 0 ? 'text-[#14383b] dark:text-white' : 'text-[#9d3439]'}`}>
+                    {formatINR(thisMonthNet)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-end justify-between h-24 gap-2 pt-2 px-1">
+                {financialHistory.map((m) => {
+                  const heightPercent = Math.max(12, Math.min(100, Math.round((m.income / maxMonthlyVal) * 100)));
+                  return (
+                    <div key={m.monthKey} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                      <div
+                        style={{ height: `${heightPercent}%` }}
+                        title={`${m.label}: ${formatINR(m.income)}`}
+                        className="w-full max-w-[32px] rounded-t-[6px] bg-[#11656b] hover:bg-[#0d5257] transition-all"
+                      />
+                      <span className="text-[10px] font-medium text-[#48686b]">{m.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right Action Rail (node 13:673) */}
+        <div className="lg:col-span-4 flex flex-col gap-3">
+          {/* Up Next Card (node 13:674) */}
+          <div className="bg-[#d4f3f1] dark:bg-teal-950/50 border border-[#bde7e4] dark:border-teal-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
+            <p className="text-[11px] font-bold uppercase text-[#11656b] dark:text-teal-300">
+              {nextLesson ? `UP NEXT  /  ${formatTime12(nextLesson.start_time)}` : 'UP NEXT'}
+            </p>
+            {nextLesson ? (
+              <>
+                <p className="text-[22px] font-bold text-[#14383b] dark:text-white leading-tight">
+                  {nextCandidate?.full_name || 'Scheduled Learner'}
+                </p>
+                <div className="text-[13px] text-[#48686b] dark:text-slate-300 leading-[1.4]">
+                  <p>
+                    {nextInstructor?.name || 'Instructor'} · {nextVehicle?.model || 'Training Car'}
+                  </p>
+                  {nextCandidate?.stats && (
+                    <p>
+                      Class {Math.min(nextCandidate.stats.classes_completed + 1, nextCandidate.stats.total_classes)} of{' '}
+                      {nextCandidate.stats.total_classes}
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-[13px] text-[#48686b] dark:text-slate-300">
+                No upcoming lessons remaining for today.
+              </p>
+            )}
+            <Button variant="outline" size="sm" onClick={() => navigate('/appointments')}>
+              View schedule
+            </Button>
+          </div>
+
+          {/* Follow-ups Card (node 13:680) */}
+          <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
+            <h3 className="text-[20px] font-semibold text-[#14383b] dark:text-white">Follow-ups</h3>
+            <p className="text-[13px] text-[#48686b] dark:text-slate-400">
+              {newEnquiriesCount} new training {newEnquiriesCount === 1 ? 'enquiry' : 'enquiries'}
+            </p>
+            <p className="text-[13px] text-[#48686b] dark:text-slate-400">
+              {contactedEnquiriesCount} {contactedEnquiriesCount === 1 ? 'enquiry' : 'enquiries'} awaiting a callback
+            </p>
+            {dueFollowUps.length > 0 && (
+              <Badge variant="yellow" size="sm">
+                <FileText className="w-3 h-3" />
+                {dueFollowUps.length} candidate follow-ups due
+              </Badge>
+            )}
+            <Button variant="outline" size="sm" onClick={() => navigate('/enquiries')}>
+              Open enquiries
+            </Button>
+          </div>
+
+          {/* Licence Renewals Card (node 13:686) */}
+          <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
+            <h3 className="text-[20px] font-semibold text-[#14383b] dark:text-white">Licence renewals</h3>
+            <Badge variant="teal" size="sm">
+              <Calendar className="w-3 h-3" />
+              {dueRenewals.length} due within 30 days
+            </Badge>
+            {overdueRenewalsCount > 0 && (
+              <Badge variant="yellow" size="sm">
+                <AlertCircle className="w-3 h-3" />
+                {overdueRenewalsCount} overdue
+              </Badge>
+            )}
+            <Button variant="outline" size="sm" onClick={() => navigate('/renewals')}>
+              Review renewals
+            </Button>
+          </div>
+
+          {/* Alerts if any vehicle docs are expiring */}
+          {expiringVehicles.length > 0 && (
+            <div className="bg-[#fff0db] border border-[#f4d7ac] rounded-[12px] p-4 flex flex-col gap-2 items-start text-[#8a4117]">
+              <div className="flex items-center gap-2 text-[13px] font-semibold">
+                <Car className="w-4 h-4" />
+                <span>{expiringVehicles.length} vehicle document(s) expiring soon</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/vehicles')}
+                className="text-[12px] font-semibold underline cursor-pointer"
+              >
+                Open Vehicles →
+              </button>
+            </div>
+          )}
+
+          {/* Admin-only Renewals Quick Triage */}
+          {isAdmin && (dueRenewals.length > 0 || unknownRenewals.length > 0) && (
             <div
               id="renewals-due"
-              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs"
+              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 space-y-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <RefreshCw className="w-4 h-4 text-teal-600" />
-                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                      Renewals Due
-                    </h3>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    30-day expiry reminders &amp; unknown expiry follow-ups
-                  </p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <RefreshCw className="w-4 h-4 text-[#11656b]" />
+                  <h3 className="text-[15px] font-semibold text-[#14383b] dark:text-white">Renewals Triage</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate('/renewals')}
-                  className="text-xs font-bold text-teal-600 hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
+                  className="text-[12px] font-semibold text-[#11656b] hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  Open Desk <ArrowRight className="w-3.5 h-3.5" />
+                  All <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+              <div className="flex items-center gap-1 bg-[#effbfa] p-1 rounded-[8px] border border-[#d6e7e6] text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => setRenewalTab('due')}
-                  className={`flex-1 py-1.5 px-2.5 rounded-lg transition cursor-pointer ${
-                    renewalTab === 'due'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  className={`flex-1 py-1.5 px-2 rounded-[6px] transition cursor-pointer ${
+                    renewalTab === 'due' ? 'bg-white text-[#14383b] border border-[#d6e7e6]' : 'text-[#48686b]'
                   }`}
                 >
-                  Due / Overdue ({dueRenewals.length})
+                  Due ({dueRenewals.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setRenewalTab('unknown')}
-                  className={`flex-1 py-1.5 px-2.5 rounded-lg transition cursor-pointer ${
-                    renewalTab === 'unknown'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  className={`flex-1 py-1.5 px-2 rounded-[6px] transition cursor-pointer ${
+                    renewalTab === 'unknown' ? 'bg-white text-[#14383b] border border-[#d6e7e6]' : 'text-[#48686b]'
                   }`}
                 >
-                  Unknown Date ({unknownRenewals.length})
+                  Unknown ({unknownRenewals.length})
                 </button>
               </div>
 
-              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
-                {renewalTab === 'due' ? (
-                  dueRenewals.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400">
-                      No licence renewals due within the next 30 days.
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {(renewalTab === 'due' ? dueRenewals : unknownRenewals).map((rc) => {
+                  const dueMeta =
+                    'daysRemaining' in rc && typeof rc.daysRemaining === 'number'
+                      ? { daysRemaining: rc.daysRemaining, isOverdue: Boolean((rc as { isOverdue?: boolean }).isOverdue) }
+                      : null;
+                  return (
+                  <div
+                    key={rc.id}
+                    className="p-3 rounded-[8px] border border-[#d6e7e6] bg-[#effbfa]/70 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-semibold text-[#14383b] truncate">{rc.full_name}</p>
+                        <p className="text-[11px] text-[#48686b]">
+                          {formatPhone(rc.phone)} ·{' '}
+                          {rc.licence_expiry_date ? formatDate(rc.licence_expiry_date) : 'Expiry unknown'}
+                        </p>
+                      </div>
+                      <Badge variant={dueMeta?.isOverdue ? 'red' : renewalTab === 'due' ? 'yellow' : 'blue'} size="sm">
+                        {dueMeta
+                          ? dueMeta.isOverdue
+                            ? `${Math.abs(dueMeta.daysRemaining)}d overdue`
+                            : `${dueMeta.daysRemaining}d left`
+                          : 'Unknown'}
+                      </Badge>
                     </div>
-                  ) : (
-                    dueRenewals.map((rc) => (
-                      <div
-                        key={rc.id}
-                        className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+                    <div className="flex items-center justify-end gap-1.5">
+                      <a
+                        href={getWhatsAppUrl(
+                          rc.phone,
+                          `Hi ${rc.full_name}, your driving licence expiry is ${rc.licence_expiry_date || 'upcoming'}. Reply to schedule your renewal with GEM Driving School.`
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d6e7e6] text-[#11656b] hover:bg-[#d4f3f1]"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                              {rc.full_name}
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              {formatPhone(rc.phone)} • Exp: {rc.licence_expiry_date ? formatDate(rc.licence_expiry_date) : '—'}
-                            </div>
-                          </div>
-                          <Badge variant={rc.isOverdue ? 'red' : 'yellow'} size="sm">
-                            {rc.isOverdue
-                              ? `${Math.abs(rc.daysRemaining)}d overdue`
-                              : rc.daysRemaining === 0
-                                ? 'Due today'
-                                : `${rc.daysRemaining}d left`}
-                          </Badge>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <Badge variant="grey" size="sm">
-                            {rc.follow_up_status.replace('_', ' ')}
-                          </Badge>
-                          <div className="flex items-center gap-1.5">
-                            <a
-                              href={getWhatsAppUrl(
-                                rc.phone,
-                                `Hi ${rc.full_name}, your driving licence expiry is ${rc.licence_expiry_date || 'upcoming'}. Reply to schedule your renewal with Gym Driving School.`
-                              )}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-2 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-                            >
-                              WhatsApp
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenCompleteRenewal(rc)}
-                              className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-teal-600 text-white hover:bg-teal-700 transition cursor-pointer"
-                            >
-                              Mark Complete
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )
-                ) : unknownRenewals.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-slate-400">
-                    No renewal cases with unknown expiry dates.
-                  </div>
-                ) : (
-                  unknownRenewals.map((rc) => (
-                    <div
-                      key={rc.id}
-                      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                            {rc.full_name}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {formatPhone(rc.phone)} • Expiry date unknown
-                          </div>
-                        </div>
-                        <Badge variant="blue" size="sm">
-                          {rc.follow_up_status.replace('_', ' ')}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/renewals?caseId=${rc.id}`)}
-                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 cursor-pointer"
-                        >
-                          Update Expiry / View
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenCompleteRenewal(rc)}
-                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-teal-600 text-white hover:bg-teal-700 cursor-pointer"
-                        >
-                          Mark Complete
-                        </button>
-                      </div>
+                        WhatsApp
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCompleteRenewal(rc)}
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-[6px] bg-[#11656b] text-white hover:bg-[#0d5257] cursor-pointer"
+                      >
+                        Complete
+                      </button>
                     </div>
-                  ))
-                )}
+                  </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Admin-only Special Offers Quick Toggle Control */}
+          {/* Admin-only Website Offers Quick Toggle */}
           {isAdmin && (
             <div
               id="offers-control"
-              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3.5 shadow-xs"
+              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 space-y-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Tag className="w-4 h-4 text-teal-600" />
-                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                      Website Offers Toggle
-                    </h3>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Publish or hide promotional offers live
-                  </p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-[#11656b]" />
+                  <h3 className="text-[15px] font-semibold text-[#14383b] dark:text-white">Website Offers</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate('/settings?tab=offers')}
-                  className="text-xs font-bold text-teal-600 hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
+                  className="text-[12px] font-semibold text-[#11656b] hover:underline cursor-pointer"
                 >
-                  Edit Terms <ArrowRight className="w-3.5 h-3.5" />
+                  Edit
                 </button>
               </div>
 
-              {/* Master Public Offers Section Toggle */}
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-                <div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">
-                    Show Offers Section on Website
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {isOffersSectionEnabled ? 'Visible when at least 1 offer is Live' : 'Entire section hidden publicly'}
-                  </div>
-                </div>
+              <div className="flex items-center justify-between p-2.5 rounded-[8px] bg-[#effbfa] border border-[#d6e7e6]">
+                <span className="text-[12px] font-semibold text-[#14383b]">Show Offers Section</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={isOffersSectionEnabled}
                   onClick={handleToggleOffersSection}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                    isOffersSectionEnabled ? 'bg-teal-600' : 'bg-slate-300 dark:bg-slate-700'
+                  className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                    isOffersSectionEnabled ? 'bg-[#11656b]' : 'bg-[#d6e7e6]'
                   }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
                       isOffersSectionEnabled ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
@@ -762,34 +768,24 @@ export const Dashboard: React.FC = () => {
               </div>
 
               {offerToggleError && (
-                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] font-semibold text-rose-700 dark:text-rose-300 space-y-1">
-                  <div>{offerToggleError}</div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/settings?tab=offers')}
-                    className="font-bold underline cursor-pointer"
-                  >
-                    Set discount amount in Settings →
-                  </button>
+                <div className="p-2.5 rounded-[8px] bg-[#fde9e8] border border-[#f4c7c5] text-[11px] font-medium text-[#9d3439]">
+                  {offerToggleError}
                 </div>
               )}
 
-              {/* Individual Offer Publish / Draft Switches */}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {adminOffers.map((offer) => {
                   const isLive = offer.status === 'published';
                   return (
                     <div
                       key={offer.id}
-                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50"
+                      className="flex items-center justify-between gap-2 p-2 rounded-[8px] border border-[#d6e7e6]"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          {offer.title}
-                        </div>
-                        <div className="text-[11px] text-slate-400 truncate">
-                          {isLive ? 'Published (Public)' : 'Draft (Private)'} • {offer.badge}
-                        </div>
+                        <p className="text-[12px] font-medium text-[#14383b] truncate">{offer.title}</p>
+                        <p className="text-[10px] text-[#48686b]">
+                          {isLive ? 'Published' : 'Draft'} · {offer.badge}
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -797,13 +793,13 @@ export const Dashboard: React.FC = () => {
                         aria-checked={isLive}
                         aria-label={`Toggle ${offer.title}`}
                         onClick={() => handleToggleSingleOfferStatus(offer)}
-                        className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                          isLive ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                          isLive ? 'bg-[#11656b]' : 'bg-[#d6e7e6]'
                         }`}
                       >
                         <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                            isLive ? 'translate-x-5' : 'translate-x-0'
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+                            isLive ? 'translate-x-4' : 'translate-x-0'
                           }`}
                         />
                       </button>
@@ -813,97 +809,31 @@ export const Dashboard: React.FC = () => {
               </div>
             </div>
           )}
-
-          {/* Current Month Net Finances & 6-Month Bar Chart (Admin Only) */}
-          {isAdmin && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    Monthly Profit & Loss
-                  </h3>
-                  <p className="text-xs text-slate-400">Current month vs expenses</p>
-                </div>
-                <Badge variant="teal" size="sm">Admin</Badge>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 text-center p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 font-mono">
-                <div>
-                  <span className="text-[10px] text-slate-400 uppercase">Revenue</span>
-                  <div className="font-bold text-xs text-emerald-600 mt-0.5">
-                    {formatINR(thisMonthCollection)}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 uppercase">Expenses</span>
-                  <div className="font-bold text-xs text-rose-600 mt-0.5">
-                    {formatINR(thisMonthTotalExpense)}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 uppercase">Net Margin</span>
-                  <div className={`font-black text-xs mt-0.5 ${thisMonthNet >= 0 ? 'text-teal-600' : 'text-rose-600'}`}>
-                    {formatINR(thisMonthNet)}
-                  </div>
-                </div>
-              </div>
-
-              {/* 6-Month Visual Bar Chart */}
-              <div className="space-y-2 pt-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Last 6 Months Revenue Trend
-                </span>
-                <div className="flex items-end justify-between h-28 gap-2 pt-4 px-1">
-                  {financialHistory.map((m) => {
-                    const heightPercent = Math.max(10, Math.min(100, Math.round((m.income / maxMonthlyVal) * 100)));
-                    return (
-                      <div key={m.monthKey} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                        <div
-                          style={{ height: `${heightPercent}%` }}
-                          className="w-full max-w-[28px] rounded-t-lg bg-teal-500 hover:bg-teal-600 transition-all cursor-pointer relative group"
-                        >
-                          <div className="opacity-0 group-hover:opacity-100 transition absolute bottom-full mb-1 left-1/2 -translate-x-1/2 px-2 py-1 bg-slate-900 text-white text-[10px] rounded whitespace-nowrap z-20 font-mono">
-                            {formatINR(m.income)}
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-semibold text-slate-400">
-                          {m.label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Inline Mark Renewal Complete Modal (Admin Only) */}
-      {completingCase && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <form
-            onSubmit={handleConfirmCompleteRenewal}
-            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4"
-          >
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Complete Licence Renewal
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {completingCase.full_name} • Saving the new expiry date preserves renewal history and schedules the next 30-day reminder.
-              </p>
-            </div>
-
+      {/* Complete Licence Renewal Modal */}
+      <Modal
+        isOpen={Boolean(completingCase)}
+        onClose={() => setCompletingCase(null)}
+        title="Complete Licence Renewal"
+        description={
+          completingCase
+            ? `${completingCase.full_name} · Saving the new expiry date schedules the next 30-day reminder.`
+            : ''
+        }
+      >
+        {completingCase && (
+          <form onSubmit={handleConfirmCompleteRenewal} className="space-y-4">
             {completionError && (
-              <div className="p-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-medium">
+              <div className="p-3 rounded-[8px] bg-[#fde9e8] text-[#9d3439] border border-[#f4c7c5] text-[12px] font-medium">
                 {completionError}
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
                   Completion Date *
                 </label>
                 <input
@@ -911,11 +841,11 @@ export const Dashboard: React.FC = () => {
                   required
                   value={completionDateInput}
                   onChange={(e) => setCompletionDateInput(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="dd-input w-full px-3"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
                   New Licence Expiry Date *
                 </label>
                 <input
@@ -923,13 +853,13 @@ export const Dashboard: React.FC = () => {
                   required
                   value={newExpiryInput}
                   onChange={(e) => setNewExpiryInput(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="dd-input w-full px-3"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
                 Licence Number (Optional)
               </label>
               <input
@@ -937,12 +867,12 @@ export const Dashboard: React.FC = () => {
                 placeholder="DL-1420110012345"
                 value={completionLicenceInput}
                 onChange={(e) => setCompletionLicenceInput(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="dd-input w-full px-3"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
                 Completion Notes
               </label>
               <textarea
@@ -950,28 +880,21 @@ export const Dashboard: React.FC = () => {
                 placeholder="RTO receipt / renewal notes..."
                 value={completionNotesInput}
                 onChange={(e) => setCompletionNotesInput(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="dd-input w-full px-3 py-2"
               />
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setCompletingCase(null)}
-                className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-              >
+              <Button variant="outline" size="sm" onClick={() => setCompletingCase(null)}>
                 Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-teal-600 hover:bg-teal-700 text-white shadow-xs cursor-pointer"
-              >
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
                 Save &amp; Schedule Next Reminder
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

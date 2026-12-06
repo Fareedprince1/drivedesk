@@ -2,19 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/gem-logo.png" />
+    <link rel="icon" type="image/png" href="/images/gem-mark.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#0d9488" />
-    <meta name="description" content="Gym Driving School - Professional Driving Academy & Management Portal. Certified instructors, dual-control training cars, and seamless RTO licence assistance." />
+    <meta name="theme-color" content="#11656b" />
+    <meta name="description" content="GEM Driving School — Car and two-wheeler training in Ballari, Toranagallu, Vaddu and JSW Township, plus licence renewal assistance and DriveDesk workspace." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Gym Driving School</title>
-    
-    <!-- Google Fonts: Inter -->
+    <title>GEM Driving School — DriveDesk</title>
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
     <!-- Tailwind CSS CDN for guaranteed instant rendering & customization -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -23,22 +23,48 @@
         theme: {
           extend: {
             fontFamily: {
-              sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              sans: ['"Inter"', 'system-ui', 'sans-serif'],
               mono: ['"JetBrains Mono"', 'monospace'],
             },
             colors: {
+              teal: {
+                50: '#effbfa',
+                100: '#d4f3f1',
+                200: '#9adfda',
+                300: '#6ecbc5',
+                400: '#35a9a2',
+                500: '#19868c',
+                600: '#11656b',
+                700: '#0d5257',
+                800: '#14383b',
+                900: '#0d2628',
+                950: '#071718',
+              },
+              dd: {
+                primary: '#11656b',
+                ink: '#14383b',
+                selected: '#9adfda',
+                muted: '#48686b',
+                line: '#d6e7e6',
+                band: '#d4f3f1',
+                page: '#effbfa',
+                alert: '#8a4117',
+                alertbg: '#fff0db',
+                error: '#9d3439',
+                errorbg: '#fde9e8',
+              },
               brand: {
-                50: '#f0fdfa',
-                100: '#ccfbf1',
-                200: '#99f6e4',
-                300: '#5eead4',
-                400: '#2dd4bf',
-                500: '#14b8a6',
-                600: '#0d9488',
-                700: '#0f766e',
-                800: '#115e59',
-                900: '#134e4a',
-                950: '#042f2e',
+                50: '#effbfa',
+                100: '#d4f3f1',
+                200: '#9adfda',
+                300: '#6ecbc5',
+                400: '#35a9a2',
+                500: '#19868c',
+                600: '#11656b',
+                700: '#0e5257',
+                800: '#14383b',
+                900: '#0d2628',
+                950: '#071718',
               },
             },
           },
@@ -46,7 +72,7 @@
       }
     </script>
   </head>
-  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased min-h-screen selection:bg-teal-100 selection:text-teal-900">
+  <body class="bg-[#effbfa] text-[#14383b] dark:bg-slate-950 dark:text-slate-100 antialiased min-h-screen selection:bg-[#9adfda] selection:text-[#14383b]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

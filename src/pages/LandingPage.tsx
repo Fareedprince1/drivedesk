@@ -174,12 +174,12 @@ export const LandingPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950 overflow-x-hidden">
-      {/* 1. Header (Sticky Nav with Customer Login / Admin Portal & Hamburger) */}
+    <div className="min-h-screen bg-[#effbfa] text-[#14383b] flex flex-col font-sans selection:bg-[#9adfda] selection:text-[#14383b] overflow-x-hidden">
+      {/* 1. Header */}
       <Header onLoginClick={handleLoginClick} config={publicLandingConfig} />
 
       <main className="flex-1">
-        {/* 2. Hero Section */}
+        {/* 2. Hero Section + Local Service Strip */}
         {sections.hero !== false && (
           <Hero
             onLoginClick={handleLoginClick}
@@ -198,7 +198,7 @@ export const LandingPage: React.FC = () => {
           />
         )}
 
-        {/* 4. Published Offers Section (Only published offers shown) */}
+        {/* 4. Published Offers Section */}
         {sections.offers !== false && (
           <OffersSection
             offers={publishedOffers}
@@ -212,8 +212,8 @@ export const LandingPage: React.FC = () => {
           <LicenceRenewalSection onEnquireRenewal={handleSelectRenewal} />
         )}
 
-        {/* 6. Why Choose Us */}
-        {sections.whyUs !== false && <WhyChooseUs />}
+        {/* 6. Why Choose Us (Optional CMS Section) */}
+        {sections.whyUs === true && <WhyChooseUs />}
 
         {/* 7. How It Works */}
         {sections.howItWorks !== false && (
@@ -225,11 +225,11 @@ export const LandingPage: React.FC = () => {
           />
         )}
 
-        {/* 8. Traffic Rules Preview */}
-        {sections.trafficRules !== false && <TrafficRulesPreview />}
+        {/* 8. Traffic Rules Preview (Optional CMS Section) */}
+        {sections.trafficRules === true && <TrafficRulesPreview />}
 
-        {/* 9. Testimonials */}
-        {sections.testimonials !== false && (
+        {/* 9. Testimonials (Optional CMS Section) */}
+        {sections.testimonials === true && (
           <Testimonials testimonials={publicLandingConfig.testimonials} />
         )}
 

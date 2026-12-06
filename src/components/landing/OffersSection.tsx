@@ -1,6 +1,7 @@
 import React from 'react';
-import { Tag, ArrowRight, CheckCircle2, Sparkles, Gift, Users, CreditCard, CalendarClock, MapPin } from 'lucide-react';
 import type { LandingOfferConfig, Package } from '../../types';
+import { Button } from '../common/Button';
+import { formatINR } from '../../lib/formatters';
 
 interface OffersSectionProps {
   offers: LandingOfferConfig[];
@@ -22,32 +23,13 @@ export const OffersSection: React.FC<OffersSectionProps> = ({ offers, packages, 
     return null;
   }
 
-  const getOfferIcon = (offer: LandingOfferConfig) => {
-    switch (offer.benefit_type) {
-      case 'percentage_discount':
-        return <Gift className="w-5 h-5 text-amber-400" />;
-      case 'fixed_discount':
-        return <Users className="w-5 h-5 text-emerald-400" />;
-      case 'installment_plan':
-        return <CreditCard className="w-5 h-5 text-sky-400" />;
-      case 'schedule_change':
-        return <CalendarClock className="w-5 h-5 text-purple-400" />;
-      case 'route_practice':
-        return <MapPin className="w-5 h-5 text-teal-400" />;
-      default:
-        return <Tag className="w-5 h-5 text-amber-400" />;
-    }
-  };
+  const primaryOffer = publishedOffers[0];
+  const extraOffers = publishedOffers.slice(1);
 
-  const getApplicableLabel = (offer: LandingOfferConfig) => {
-    if (!offer.applicable_package_ids || offer.applicable_package_ids.length === 0) {
-      return 'All Training Packages';
-    }
-    const matched = packages
-      .filter((p) => offer.applicable_package_ids.includes(p.id))
-      .map((p) => p.name);
-    return matched.length > 0 ? matched.join(', ') : 'Selected Packages';
-  };
+  const examplePkg =
+    packages.find((p) => p.name.toLowerCase().includes('four-wheeler')) ||
+    packages.find((p) => p.fee === 8000) ||
+    packages[0];
 
   const handleEnquireOffer = (offer: LandingOfferConfig) => {
     onSelectOffer(offer);
@@ -57,87 +39,108 @@ export const OffersSection: React.FC<OffersSectionProps> = ({ offers, packages, 
     }
   };
 
-  return (
-    <section id="offers" className="py-20 md:py-24 bg-slate-950 text-white relative scroll-mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-14 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-semibold uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>Special Admissions Offers</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">
-            Current Offers & Learner Benefits
-          </h2>
-          <p className="text-base sm:text-lg text-slate-300">
-            Save on your driving lessons or unlock flexible training benefits when enrolling directly with Gym Driving School.
+  const renderExampleCard = (offer: LandingOfferConfig) => {
+    const origFee = examplePkg?.fee || 8000;
+    let discountedFee = origFee;
+    let headline = offer.badge || 'Active Offer';
+
+    if (offer.benefit_type === 'percentage_discount' && offer.discount_percent) {
+      headline = `${offer.discount_percent}% OFF`;
+      discountedFee = Math.round(origFee * (1 - offer.discount_percent / 100));
+    } else if (offer.benefit_type === 'fixed_discount' && offer.discount_amount) {
+      headline = `${formatINR(offer.discount_amount)} OFF`;
+      discountedFee = Math.max(0, origFee - offer.discount_amount);
+    }
+
+    const savings = origFee - discountedFee;
+
+    return (
+      <div className="bg-white rounded-[16px] p-7 border border-[#d6e7e6] flex flex-col gap-4 w-full lg:w-[380px] shrink-0">
+        <p className="text-[42px] sm:text-[48px] font-bold leading-[1.1] text-[#11656b]">
+          {headline}
+        </p>
+        <p className="text-[13px] font-medium text-[#48686b]">
+          Example: {examplePkg?.name || 'Four-Wheeler Comprehensive'}
+        </p>
+        {savings > 0 ? (
+          <>
+            <div className="flex items-baseline gap-3.5">
+              <span className="text-[20px] font-medium text-[#48686b] line-through">
+                {formatINR(origFee)}
+              </span>
+              <span className="text-[34px] font-bold text-[#11656b]">
+                {formatINR(discountedFee)}
+              </span>
+            </div>
+            <p className="text-[13px] font-medium text-[#48686b]">
+              Save {formatINR(savings)} on the full course fee
+            </p>
+          </>
+        ) : (
+          <p className="text-[13px] text-[#48686b] leading-[1.45]">
+            {offer.eligibility || offer.description}
           </p>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section id="offers" className="bg-[#d4f3f1] text-[#14383b] scroll-mt-16">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-16 flex flex-col gap-8">
+        {/* Featured primary offer (matches Figma Birthday Offer band) */}
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 lg:gap-20">
+          <div className="flex-1 flex flex-col items-start gap-4">
+            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+              {primaryOffer.slug === 'birthday-month'
+                ? 'THE BIRTHDAY MONTH OFFER'
+                : (primaryOffer.badge || 'SPECIAL OFFER').toUpperCase()}
+            </p>
+            <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.25] text-[#14383b]">
+              {primaryOffer.slug === 'birthday-month' ? (
+                <>
+                  A little celebration.
+                  <br />A confident new start.
+                </>
+              ) : (
+                primaryOffer.title
+              )}
+            </h2>
+            <p className="text-[16px] leading-[1.45] text-[#48686b] max-w-xl">
+              {primaryOffer.description}
+            </p>
+            <Button variant="primary" onClick={() => handleEnquireOffer(primaryOffer)}>
+              {primaryOffer.cta_text || 'Enquire about this offer'}
+            </Button>
+          </div>
+
+          {renderExampleCard(primaryOffer)}
         </div>
 
-        <div
-          className={`grid grid-cols-1 ${
-            publishedOffers.length === 1
-              ? 'max-w-2xl mx-auto'
-              : publishedOffers.length === 2
-              ? 'md:grid-cols-2 max-w-5xl mx-auto'
-              : 'md:grid-cols-2 lg:grid-cols-3'
-          } gap-6`}
-        >
-          {publishedOffers.map((offer) => (
-            <div
-              key={offer.id}
-              className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800/90 border border-amber-400/40 p-6 sm:p-7 flex flex-col justify-between space-y-6 shadow-xl hover:border-amber-400 transition-all"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0">
-                    {getOfferIcon(offer)}
-                  </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-slate-950">
-                    {offer.badge || 'Active Offer'}
+        {/* Additional published offers if admin publishes more */}
+        {extraOffers.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-[#bde7e4]">
+            {extraOffers.map((offer) => (
+              <div
+                key={offer.id}
+                className="bg-white border border-[#d6e7e6] rounded-[16px] p-6 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-[1.1px] text-[#11656b]">
+                    {offer.badge || 'ACTIVE OFFER'}
                   </span>
+                  <h3 className="text-[20px] font-semibold text-[#14383b]">{offer.title}</h3>
+                  <p className="text-[14px] text-[#48686b] leading-[1.45]">{offer.description}</p>
                 </div>
-
                 <div>
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-white">
-                    {offer.title}
-                  </h3>
-                  <p className="text-sm text-slate-300 mt-2 leading-relaxed">
-                    {offer.description}
-                  </p>
-                </div>
-
-                <div className="space-y-2.5 pt-3 border-t border-slate-800 text-xs text-slate-300">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="text-white">Eligibility:</strong> {offer.eligibility}
-                    </span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <Tag className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="text-white">Applicable Packages:</strong> {getApplicableLabel(offer)}
-                    </span>
-                  </div>
-                  {offer.terms && (
-                    <p className="text-[11px] text-slate-400 pl-6 leading-relaxed">
-                      {offer.terms}
-                    </p>
-                  )}
+                  <Button variant="outline" size="sm" onClick={() => handleEnquireOffer(offer)}>
+                    {offer.cta_text || 'Enquire about this offer'}
+                  </Button>
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => handleEnquireOffer(offer)}
-                className="w-full py-3.5 px-5 rounded-xl text-sm font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20"
-              >
-                <span>{offer.cta_text || 'Enquire about this offer'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

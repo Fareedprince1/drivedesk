@@ -16,6 +16,7 @@ import { DrivingTestsPage } from './pages/rto/DrivingTestsPage';
 import { ExpensesPage } from './pages/expenses/ExpensesPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { LandingPage } from './pages/LandingPage';
+import { LicenceRenewalPage } from './pages/LicenceRenewalPage';
 import { EnquiriesPage } from './pages/enquiries/EnquiriesPage';
 import { RenewalsPage } from './pages/renewals/RenewalsPage';
 import { db } from './lib/storage';
@@ -58,10 +59,10 @@ const CloudSyncWatcher: React.FC = () => {
 
 // Full Screen Loading Indicator while restoring Supabase session
 const FullScreenLoader: React.FC = () => (
-  <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
-    <div className="w-10 h-10 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mb-4" />
-    <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-      Loading Gem Driving School...
+  <div className="min-h-screen flex flex-col items-center justify-center bg-[#effbfa] dark:bg-slate-950 text-[#48686b] dark:text-slate-300">
+    <div className="w-10 h-10 border-4 border-[#11656b] border-t-transparent rounded-full animate-spin mb-4" />
+    <div className="text-xs font-semibold uppercase tracking-wider text-[#11656b]">
+      Loading GEM Driving School...
     </div>
   </div>
 );
@@ -116,6 +117,7 @@ export const App: React.FC = () => {
           <Route path="/landing" element={<LandingPage />} />
           <Route path="/courses" element={<LandingPage />} />
           <Route path="/contact" element={<LandingPage />} />
+          <Route path="/licence-renewal" element={<LicenceRenewalPage />} />
           <Route path="/login" element={<PublicLoginRoute />} />
 
           {/* Protected Management Portal */}

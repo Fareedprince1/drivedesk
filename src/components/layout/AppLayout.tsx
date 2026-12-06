@@ -16,7 +16,7 @@ export const AppLayout: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col antialiased">
+    <div className="min-h-screen bg-[#effbfa] dark:bg-slate-950 text-[#14383b] dark:text-slate-100 flex flex-col antialiased">
       <div className="flex-1 flex overflow-hidden">
         {/* Desktop Sidebar */}
         <Sidebar />
@@ -28,7 +28,7 @@ export const AppLayout: React.FC = () => {
             onOpenSearch={() => setSearchOpen(true)}
           />
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+          <main className="dd-portal flex-1 p-4 sm:p-6 lg:p-8 max-w-[1360px] mx-auto w-full">
             <Outlet />
           </main>
         </div>
@@ -49,39 +49,42 @@ export const AppLayout: React.FC = () => {
         onClose={() => setSearchOpen(false)}
       />
 
-      {/* Floating Action Button (FAB) for fast morning actions */}
+      {/* Floating Action Button (FAB) */}
       <div className="fixed bottom-20 lg:bottom-6 right-5 z-30">
         {fabOpen && (
           <div className="flex flex-col gap-2 mb-3 items-end animate-fade-in">
             <button
+              type="button"
               onClick={() => {
                 setFabOpen(false);
                 navigate('/candidates?action=add');
               }}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-full shadow-lg border border-slate-200 dark:border-slate-800 text-xs font-bold hover:bg-teal-50 hover:text-teal-700 transition"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 text-[#14383b] dark:text-slate-200 rounded-[10px] shadow-lg border border-[#d6e7e6] dark:border-slate-800 text-[12px] font-semibold hover:bg-[#d4f3f1] transition cursor-pointer"
             >
-              <UserPlus className="w-4 h-4 text-teal-600" />
+              <UserPlus className="w-4 h-4 text-[#11656b]" />
               <span>Add Candidate</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 setFabOpen(false);
                 navigate('/appointments?action=book');
               }}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-full shadow-lg border border-slate-200 dark:border-slate-800 text-xs font-bold hover:bg-teal-50 hover:text-teal-700 transition"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 text-[#14383b] dark:text-slate-200 rounded-[10px] shadow-lg border border-[#d6e7e6] dark:border-slate-800 text-[12px] font-semibold hover:bg-[#d4f3f1] transition cursor-pointer"
             >
-              <CalendarPlus className="w-4 h-4 text-sky-600" />
+              <CalendarPlus className="w-4 h-4 text-[#11656b]" />
               <span>Book Appointment</span>
             </button>
             {isAdmin && (
               <button
+                type="button"
                 onClick={() => {
                   setFabOpen(false);
                   navigate('/payments?action=record');
                 }}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 rounded-full shadow-lg border border-slate-200 dark:border-slate-800 text-xs font-bold hover:bg-teal-50 hover:text-teal-700 transition"
+                className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 text-[#14383b] dark:text-slate-200 rounded-[10px] shadow-lg border border-[#d6e7e6] dark:border-slate-800 text-[12px] font-semibold hover:bg-[#d4f3f1] transition cursor-pointer"
               >
-                <CreditCard className="w-4 h-4 text-emerald-600" />
+                <CreditCard className="w-4 h-4 text-[#11656b]" />
                 <span>Record Payment</span>
               </button>
             )}
@@ -89,11 +92,12 @@ export const AppLayout: React.FC = () => {
         )}
 
         <button
+          type="button"
           onClick={() => setFabOpen(!fabOpen)}
-          className={`w-14 h-14 rounded-full flex items-center justify-center text-white shadow-xl transition-all transform hover:scale-105 active:scale-95 ${
+          className={`w-13 h-13 p-3.5 rounded-full flex items-center justify-center text-white shadow-lg transition-all cursor-pointer ${
             fabOpen
-              ? 'bg-slate-800 dark:bg-slate-700 rotate-45'
-              : 'bg-teal-600 hover:bg-teal-700 shadow-teal-600/30'
+              ? 'bg-[#14383b] rotate-45'
+              : 'bg-[#11656b] hover:bg-[#0d5257]'
           }`}
           aria-label="Quick Actions"
         >

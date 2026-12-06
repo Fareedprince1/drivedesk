@@ -4,58 +4,51 @@ import { LANDING_DATA, type WhyUsItem } from '../../data/landingData';
 
 export const WhyChooseUs: React.FC = () => {
   const getIcon = (iconName: WhyUsItem['iconName']) => {
+    const cls = 'w-5 h-5 text-[#11656b]';
     switch (iconName) {
       case 'Award':
-        return <Award className="w-6 h-6 text-amber-400" />;
+        return <Award className={cls} />;
       case 'Clock':
-        return <Clock className="w-6 h-6 text-amber-400" />;
+        return <Clock className={cls} />;
       case 'ShieldCheck':
-        return <ShieldCheck className="w-6 h-6 text-amber-400" />;
+        return <ShieldCheck className={cls} />;
       case 'BarChart3':
-        return <BarChart3 className="w-6 h-6 text-amber-400" />;
+        return <BarChart3 className={cls} />;
       case 'FileCheck':
-        return <FileCheck className="w-6 h-6 text-amber-400" />;
+        return <FileCheck className={cls} />;
       case 'HeartHandshake':
-        return <HeartHandshake className="w-6 h-6 text-amber-400" />;
+        return <HeartHandshake className={cls} />;
       default:
-        return <CheckCircle className="w-6 h-6 text-amber-400" />;
+        return <CheckCircle className={cls} />;
     }
   };
 
   return (
-    <section id="why-us" className="py-20 md:py-28 bg-slate-950 text-white relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-900/40 border border-blue-700/60 text-blue-300 text-xs font-semibold uppercase tracking-wider">
-            <span>Why Train With Us</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">
-            Designed for Nervous Beginners to Confident Drivers
+    <section id="why-us" className="bg-[#effbfa] text-[#14383b] scroll-mt-16">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-16">
+        <div className="max-w-2xl mb-10 space-y-2.5">
+          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+            WHY TRAIN WITH US
+          </p>
+          <h2 className="text-[30px] sm:text-[36px] font-bold leading-[1.25] text-[#14383b]">
+            Designed for nervous beginners to confident drivers
           </h2>
-          <p className="text-base sm:text-lg text-slate-300">
-            We focus on stress-free safety habits, defensive driving techniques, and individual attention for every learner.
+          <p className="text-[15px] text-[#48686b]">
+            Stress-free safety habits, dual-control cars, and patient individual attention.
           </p>
         </div>
 
-        {/* 6 Grid Feature Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {LANDING_DATA.whyChooseUs.map((item) => (
             <div
               key={item.id}
-              className="p-7 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-blue-600/60 transition-all duration-300 hover:-translate-y-1 shadow-lg hover:shadow-blue-900/10 flex flex-col justify-between"
+              className="p-6 rounded-[16px] bg-white border border-[#d6e7e6] flex flex-col gap-3"
             >
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-xl bg-blue-950/80 border border-blue-800/60 flex items-center justify-center">
-                  {getIcon(item.iconName)}
-                </div>
-                <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-slate-300 leading-relaxed">
-                  {item.description}
-                </p>
+              <div className="w-10 h-10 rounded-[10px] bg-[#d4f3f1] flex items-center justify-center">
+                {getIcon(item.iconName)}
               </div>
+              <h3 className="text-[17px] font-semibold text-[#14383b]">{item.title}</h3>
+              <p className="text-[13px] text-[#48686b] leading-[1.45]">{item.description}</p>
             </div>
           ))}
         </div>

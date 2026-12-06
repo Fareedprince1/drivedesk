@@ -1,20 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  Send,
-  Phone,
-  Mail,
-  MapPin,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  MessageSquare,
-  FileCheck2,
-  Car,
-  Tag,
-} from 'lucide-react';
+import { CheckCircle2, AlertCircle, MessageSquare } from 'lucide-react';
 import { LANDING_DATA } from '../../data/landingData';
 import { db } from '../../lib/storage';
 import type { EnquiryServiceType, LandingOfferConfig, LandingPageConfig } from '../../types';
+import { Button } from '../common/Button';
 
 interface ContactSectionProps {
   selectedCourse?: string;
@@ -44,7 +33,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
       ? config.courses
       : LANDING_DATA.courses;
 
-  // Strictly ONLY published offers (unpublished/draft offers must stay completely private)
   const publishedOffers = useMemo<LandingOfferConfig[]>(() => {
     const sourceOffers = config?.offers || db.getPublishedOffers();
     return sourceOffers.filter((o) => {
@@ -70,14 +58,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
   const [selectedOfferId, setSelectedOfferId] = useState<string>('');
 
   const schoolName = config?.schoolName || LANDING_DATA.schoolInfo.name;
-  const addressLine1 = config?.addressLine1 || LANDING_DATA.schoolInfo.addressLine1;
-  const addressLine2 = config?.addressLine2 || LANDING_DATA.schoolInfo.addressLine2;
-  const city = config?.city || LANDING_DATA.schoolInfo.city;
   const phone = config?.phone || LANDING_DATA.schoolInfo.phone;
-  const altPhone = config?.altPhone || LANDING_DATA.schoolInfo.altPhone;
-  const email = config?.email || LANDING_DATA.schoolInfo.email;
-  const openingHours = config?.openingHours || LANDING_DATA.schoolInfo.openingHours;
-  const operatingDays = config?.operatingDays || LANDING_DATA.schoolInfo.operatingDays;
   const whatsappNumber = config?.whatsappNumber || LANDING_DATA.schoolInfo.whatsappNumber;
 
   const [submittedInfo, setSubmittedInfo] = useState<{
@@ -93,7 +74,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     return (
       activePackages.find(
         (p) =>
-          (matchedCourse && (p.id === matchedCourse.id || p.name.toLowerCase() === matchedCourse.title.toLowerCase())) ||
+          (matchedCourse &&
+            (p.id === matchedCourse.id || p.name.toLowerCase() === matchedCourse.title.toLowerCase())) ||
           p.name.toLowerCase() === formData.course.toLowerCase()
       ) || null
     );
@@ -106,7 +88,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     );
   }, [publishedOffers, selectedPackage, serviceType]);
 
-  // Sync external service selection (e.g. clicking "Enquire about renewal")
   useEffect(() => {
     if (selectedService) {
       setServiceType(selectedService);
@@ -116,22 +97,18 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     }
   }, [selectedService]);
 
-  // Sync external course selection (e.g. clicking "Enquire for this Course")
   useEffect(() => {
     if (selectedCourse) {
       setFormData((prev) => ({ ...prev, course: selectedCourse }));
     }
   }, [selectedCourse]);
 
-  // Preselect offer ONLY when published AND eligible for the selected package
   useEffect(() => {
     if (serviceType !== 'training') {
       setSelectedOfferId('');
       return;
     }
-    if (!selectedOfferSlug) {
-      return;
-    }
+    if (!selectedOfferSlug) return;
     const key = selectedOfferSlug.trim().toLowerCase();
     const matched = publishedOffers.find(
       (o) => o.slug.toLowerCase() === key || o.id.toLowerCase() === key
@@ -139,12 +116,10 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     if (matched && db.isOfferEligibleForPackage(matched, selectedPackage?.id || null)) {
       setSelectedOfferId(matched.id);
     } else {
-      // Offer is draft, unavailable, or ineligible -> keep regular package terms without error
       setSelectedOfferId('');
     }
   }, [selectedOfferSlug, publishedOffers, selectedPackage, serviceType]);
 
-  // If user switches package and selected offer is no longer eligible, clear it cleanly
   useEffect(() => {
     if (!selectedOfferId) return;
     const stillEligible = eligibleOffers.some((o) => o.id === selectedOfferId);
@@ -165,7 +140,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
-
     if (!formData.name.trim()) {
       newErrors.name = 'Full name is required';
     } else if (formData.name.trim().length < 2) {
@@ -174,13 +148,13 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
 
     const cleanPhone = formData.phone.replace(/[^0-9]/g, '');
     if (!cleanPhone) {
-      newErrors.phone = 'Phone number is required';
+      newErrors.phone = 'Mobile number is required';
     } else if (cleanPhone.length < 10) {
       newErrors.phone = 'Please enter a valid 10-digit mobile number';
     }
 
     if (serviceType === 'training' && !formData.course) {
-      newErrors.course = 'Please select a course';
+      newErrors.course = 'Please select a package';
     }
 
     setErrors(newErrors);
@@ -213,9 +187,12 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
         phone: formData.phone,
         service_type: serviceType,
         course_interest: submittedCourseLabel,
-        package_id: isRenewal ? null : (selectedPackage?.id || null),
-        licence_expiry_date: isRenewal && !formData.expiryUnknown && formData.licenceExpiryDate ? formData.licenceExpiryDate : null,
-        expiry_unknown: isRenewal ? (formData.expiryUnknown || !formData.licenceExpiryDate) : false,
+        package_id: isRenewal ? null : selectedPackage?.id || null,
+        licence_expiry_date:
+          isRenewal && !formData.expiryUnknown && formData.licenceExpiryDate
+            ? formData.licenceExpiryDate
+            : null,
+        expiry_unknown: isRenewal ? formData.expiryUnknown || !formData.licenceExpiryDate : false,
         source: cleanSource,
         campaign: cleanCampaign,
         offer_id: !isRenewal && activeSelectedOffer ? activeSelectedOffer.id : null,
@@ -226,6 +203,13 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     } catch (err) {
       console.error('Error saving enquiry to db:', err);
     }
+
+    const draftText = `Hi GEM, I would like to enquire about "${submittedCourseLabel}"${
+      !isRenewal && activeSelectedOffer ? ` (Offer: ${activeSelectedOffer.title})` : ''
+    }. My name is ${formData.name} (${formData.phone}).${formData.message ? ` Note: ${formData.message}` : ''}`;
+
+    const waUrl = `https://wa.me/${whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(draftText)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
 
     setTimeout(() => {
       setIsSubmitting(false);
@@ -245,399 +229,286 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
         expiryUnknown: false,
         message: '',
       });
-    }, 300);
+    }, 200);
   };
 
   return (
-    <section id="contact" className="py-20 md:py-28 bg-slate-900 text-white relative scroll-mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-900/50 border border-blue-700/60 text-blue-300 text-xs font-semibold uppercase tracking-wider">
-            <Mail className="w-3.5 h-3.5 text-amber-400" />
-            <span>Admissions &amp; Support</span>
+    <section id="contact" className="bg-[#11656b] text-white scroll-mt-16">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-14 flex flex-col gap-8">
+        {/* Top CTA Banner */}
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 lg:gap-20">
+          <div className="flex-1 flex flex-col gap-3">
+            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#d4f3f1]">
+              READY WHEN YOU ARE
+            </p>
+            <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.25] text-white">
+              Your next turn starts here.
+            </h2>
+            <p className="text-[16px] leading-[1.45] text-[#d4f3f1]">
+              Questions about courses, fees or renewal? Talk directly to GEM.
+            </p>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">
-            Contact &amp; Quick Enquiry
-          </h2>
-          <p className="text-base sm:text-lg text-slate-300">
-            Have a question, ready to book your first lesson, or need driving licence renewal help? Send us an enquiry below.
-          </p>
+
+          <div className="w-full lg:w-[310px] shrink-0 flex flex-col gap-3">
+            <a href={`tel:${phone.replace(/\s+/g, '')}`}>
+              <Button variant="outline" fullWidth>
+                Call {phone}
+              </Button>
+            </a>
+            <a
+              href={`https://wa.me/${whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                'Hi GEM, I would like to enquire about driving training. Please share course timings and enrolment details.'
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button variant="outline" fullWidth>
+                Enquire on WhatsApp
+              </Button>
+            </a>
+            <p className="text-[12px] text-[#d4f3f1]">
+              No login. No obligation to enrol.
+            </p>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Left Column: Contact Details Cards */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="p-7 rounded-2xl bg-slate-800/80 border border-slate-700 space-y-6 shadow-xl">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block mb-1">
-                  Driving Academy Campus
-                </span>
-                <h3 className="text-2xl font-bold text-white">
-                  {schoolName}
-                </h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  Official training branch &amp; student desk
-                </p>
-              </div>
-
-              <div className="space-y-4 text-sm text-slate-300">
-                <div className="flex items-start gap-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-950 border border-blue-800/80 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
-                    <MapPin className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-white block">Location / Address:</span>
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                      {addressLine1},<br />
-                      {addressLine2 ? <>{addressLine2},<br /></> : null}
-                      {city}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-950 border border-blue-800/80 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
-                    <Phone className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-white block">Phone / Helpline:</span>
-                    <a
-                      href={`tel:${phone}`}
-                      className="text-amber-400 hover:underline font-semibold block"
-                    >
-                      {phone}
-                    </a>
-                    {altPhone && (
-                      <a
-                        href={`tel:${altPhone}`}
-                        className="text-xs text-slate-400 hover:text-white"
-                      >
-                        Alt: {altPhone}
-                      </a>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-950 border border-blue-800/80 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-white block">Email Enquiry:</span>
-                    <a
-                      href={`mailto:${email}`}
-                      className="text-slate-200 hover:text-amber-400 font-medium"
-                    >
-                      {email}
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-950 border border-blue-800/80 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-white block">Opening Hours:</span>
-                    <p className="text-xs text-slate-300">
-                      {openingHours}
-                    </p>
-                    <span className="text-[11px] font-semibold text-emerald-400 block mt-0.5">
-                      {operatingDays}
-                    </span>
-                  </div>
-                </div>
-              </div>
+        {/* Public Enquiry Form Card (node 13:11101) */}
+        <div className="bg-[#effbfa] text-[#14383b] rounded-[16px] p-6 border border-[#d6e7e6] flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold tracking-[1.2px] uppercase text-[#11656b]">
+                {serviceType === 'licence_renewal' ? 'ASK GEM ABOUT LICENCE RENEWAL' : 'ASK GEM ABOUT TRAINING'}
+              </p>
+              <h3 className="text-[22px] sm:text-[26px] font-bold text-[#14383b] mt-1">
+                Tell us what you’re looking for
+              </h3>
             </div>
+
+            {!isSubmitted && (
+              <div className="inline-flex rounded-[10px] bg-white border border-[#d6e7e6] p-1 self-start">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchService('training')}
+                  className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-semibold transition cursor-pointer ${
+                    serviceType === 'training'
+                      ? 'bg-[#11656b] text-white'
+                      : 'text-[#48686b] hover:text-[#14383b]'
+                  }`}
+                >
+                  Driving Training
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchService('licence_renewal')}
+                  className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-semibold transition cursor-pointer ${
+                    serviceType === 'licence_renewal'
+                      ? 'bg-[#11656b] text-white'
+                      : 'text-[#48686b] hover:text-[#14383b]'
+                  }`}
+                >
+                  Licence Renewal
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Right Column: Interactive Enquiry Form */}
-          <div className="lg:col-span-7">
-            <div className="p-7 sm:p-9 rounded-2xl bg-slate-800/90 border border-slate-700 shadow-2xl relative">
-              <h3 className="text-2xl font-bold text-white tracking-tight mb-2">
-                {serviceType === 'licence_renewal' ? 'Licence Renewal Enquiry' : 'Send an Enquiry'}
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-300 mb-5">
-                {serviceType === 'licence_renewal'
-                  ? 'Request RTO licence renewal assistance without selecting any training course.'
-                  : 'Fill this form and our admission coordinator will call you back within 2 hours.'}
-              </p>
-
-              {/* Service Mode Toggle */}
-              {!isSubmitted && (
-                <div className="grid grid-cols-2 gap-2 p-1.5 rounded-xl bg-slate-900 border border-slate-700 mb-6">
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchService('training')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-bold transition ${
-                      serviceType === 'training'
-                        ? 'bg-amber-400 text-slate-950 shadow-sm'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <Car className="w-4 h-4" />
-                    <span>Driving Training</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchService('licence_renewal')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-bold transition ${
-                      serviceType === 'licence_renewal'
-                        ? 'bg-amber-400 text-slate-950 shadow-sm'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <FileCheck2 className="w-4 h-4" />
-                    <span>Licence Renewal</span>
-                  </button>
+          {isSubmitted ? (
+            <div className="bg-white border border-[#d6e7e6] rounded-[12px] p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#d4f3f1] text-[#11656b] flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
                 </div>
-              )}
-
-              {isSubmitted ? (
-                <div className="p-6 rounded-2xl bg-emerald-950/40 border border-emerald-600/60 text-center space-y-4 animate-in fade-in">
-                  <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 mx-auto flex items-center justify-center">
-                    <CheckCircle2 className="w-8 h-8" />
-                  </div>
-                  <h4 className="text-xl font-bold text-white">
-                    Thank You! Enquiry Submitted
+                <div>
+                  <h4 className="text-[16px] font-semibold text-[#14383b]">
+                    Enquiry saved for {submittedInfo?.course}
                   </h4>
-                  <p className="text-sm text-slate-300 max-w-md mx-auto">
-                    We have received your request for <strong>{submittedInfo?.course || 'Driving Course'}</strong>
-                    {submittedInfo?.offerTitle ? (
-                      <> with offer <strong>{submittedInfo.offerTitle}</strong></>
-                    ) : null}
-                    . Our coordinator will reach out to you shortly.
+                  <p className="text-[13px] text-[#48686b] mt-0.5">
+                    {submittedInfo?.name} ({submittedInfo?.phone})
+                    {submittedInfo?.offerTitle ? ` • Offer: ${submittedInfo.offerTitle}` : ''}
                   </p>
-
-                  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-                    <a
-                      href={`https://wa.me/${whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                        `Hi ${schoolName}, I submitted an enquiry on your website for "${submittedInfo?.course || 'Driving Course'}"${submittedInfo?.offerTitle ? ` (Offer: ${submittedInfo.offerTitle})` : ''}. My name is ${submittedInfo?.name || ''} (${submittedInfo?.phone || ''}).`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md active:scale-95 transition-all"
-                    >
-                      <MessageSquare className="w-4 h-4" />
-                      <span>Chat on WhatsApp Now</span>
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsSubmitted(false)}
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700"
-                    >
-                      Submit Another Enquiry
-                    </button>
-                  </div>
                 </div>
-              ) : (
-                <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-                  {/* Full Name */}
-                  <div>
-                    <label htmlFor="name" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5">
-                      Your Full Name *
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <a
+                  href={`https://wa.me/${whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                    `Hi ${schoolName}, I submitted an enquiry for "${submittedInfo?.course || 'Driving Course'}". My name is ${submittedInfo?.name || ''} (${submittedInfo?.phone || ''}).`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Button variant="primary" size="sm">
+                    <MessageSquare className="w-4 h-4" />
+                    Open WhatsApp
+                  </Button>
+                </a>
+                <Button variant="outline" size="sm" onClick={() => setIsSubmitted(false)}>
+                  Send another
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-3.5" noValidate>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {/* Name */}
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="name" className="text-[12px] font-semibold text-[#14383b]">
+                    Name
+                  </label>
+                  <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    placeholder="Your full name"
+                    value={formData.name}
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (errors.name) setErrors({ ...errors, name: '' });
+                    }}
+                    className={`dd-input px-3 w-full ${errors.name ? 'border-[#9d3439]' : ''}`}
+                  />
+                  {errors.name && (
+                    <span className="text-[11px] text-[#9d3439] flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" /> {errors.name}
+                    </span>
+                  )}
+                </div>
+
+                {/* Phone */}
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="phone" className="text-[12px] font-semibold text-[#14383b]">
+                    Phone
+                  </label>
+                  <input
+                    type="tel"
+                    id="phone"
+                    name="phone"
+                    placeholder="Your mobile number"
+                    maxLength={14}
+                    value={formData.phone}
+                    onChange={(e) => {
+                      setFormData({ ...formData, phone: e.target.value });
+                      if (errors.phone) setErrors({ ...errors, phone: '' });
+                    }}
+                    className={`dd-input px-3 w-full ${errors.phone ? 'border-[#9d3439]' : ''}`}
+                  />
+                  {errors.phone && (
+                    <span className="text-[11px] text-[#9d3439] flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" /> {errors.phone}
+                    </span>
+                  )}
+                </div>
+
+                {/* Package or Renewal Expiry */}
+                {serviceType === 'licence_renewal' ? (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="licenceExpiryDate" className="text-[12px] font-semibold text-[#14383b]">
+                        Licence expiry date
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#48686b] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.expiryUnknown}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              expiryUnknown: e.target.checked,
+                              licenceExpiryDate: e.target.checked ? '' : formData.licenceExpiryDate,
+                            })
+                          }
+                          className="accent-[#11656b]"
+                        />
+                        Unknown
+                      </label>
+                    </div>
+                    <input
+                      type="date"
+                      id="licenceExpiryDate"
+                      name="licenceExpiryDate"
+                      disabled={formData.expiryUnknown}
+                      value={formData.licenceExpiryDate}
+                      onChange={(e) =>
+                        setFormData({ ...formData, licenceExpiryDate: e.target.value, expiryUnknown: false })
+                      }
+                      className="dd-input px-3 w-full disabled:opacity-50"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="course" className="text-[12px] font-semibold text-[#14383b]">
+                      Package
+                    </label>
+                    <select
+                      id="course"
+                      name="course"
+                      value={formData.course}
+                      onChange={(e) => setFormData({ ...formData, course: e.target.value })}
+                      className="dd-input px-3 w-full"
+                    >
+                      {availableCourses.map((c) => (
+                        <option key={c.id} value={c.title}>
+                          {c.title} · {c.fee}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {serviceType === 'training' && eligibleOffers.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="offer" className="text-[12px] font-semibold text-[#14383b]">
+                      Offer (optional)
+                    </label>
+                    <select
+                      id="offer"
+                      name="offer"
+                      value={selectedOfferId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSelectedOfferId(nextId);
+                        const nextOffer = eligibleOffers.find((o) => o.id === nextId);
+                        onOfferChange?.(nextOffer?.slug || null);
+                      }}
+                      className="dd-input px-3 w-full"
+                    >
+                      <option value="">Regular package terms</option>
+                      {eligibleOffers.map((offer) => (
+                        <option key={offer.id} value={offer.id}>
+                          {offer.title} ({offer.badge})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="message" className="text-[12px] font-semibold text-[#14383b]">
+                      Preferred timings or notes (optional)
                     </label>
                     <input
                       type="text"
-                      id="name"
-                      name="name"
-                      placeholder="e.g. Aarav Sharma"
-                      value={formData.name}
-                      onChange={(e) => {
-                        setFormData({ ...formData, name: e.target.value });
-                        if (errors.name) setErrors({ ...errors, name: '' });
-                      }}
-                      className={`w-full px-4 py-3 rounded-xl bg-slate-900 border text-white placeholder-slate-500 focus:outline-none text-sm transition-all ${
-                        errors.name
-                          ? 'border-red-500 ring-1 ring-red-500'
-                          : 'border-slate-700 focus:border-amber-400 focus:ring-1 focus:ring-amber-400'
-                      }`}
-                    />
-                    {errors.name && (
-                      <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        <span>{errors.name}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Phone Number */}
-                  <div>
-                    <label htmlFor="phone" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5">
-                      Mobile Number (10 Digits) *
-                    </label>
-                    <input
-                      type="tel"
-                      id="phone"
-                      name="phone"
-                      placeholder="e.g. 9876543210"
-                      maxLength={14}
-                      value={formData.phone}
-                      onChange={(e) => {
-                        setFormData({ ...formData, phone: e.target.value });
-                        if (errors.phone) setErrors({ ...errors, phone: '' });
-                      }}
-                      className={`w-full px-4 py-3 rounded-xl bg-slate-900 border text-white placeholder-slate-500 focus:outline-none text-sm transition-all ${
-                        errors.phone
-                          ? 'border-red-500 ring-1 ring-red-500'
-                          : 'border-slate-700 focus:border-amber-400 focus:ring-1 focus:ring-amber-400'
-                      }`}
-                    />
-                    {errors.phone && (
-                      <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        <span>{errors.phone}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  {serviceType === 'licence_renewal' ? (
-                    /* Licence Renewal Specific Fields (No training package required) */
-                    <div className="p-4 rounded-xl bg-slate-900/90 border border-blue-800/50 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="licenceExpiryDate" className="block text-xs font-bold text-slate-200 uppercase tracking-wider">
-                          Licence Expiry Date (If Known)
-                        </label>
-                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={formData.expiryUnknown}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                expiryUnknown: e.target.checked,
-                                licenceExpiryDate: e.target.checked ? '' : formData.licenceExpiryDate,
-                              })
-                            }
-                            className="rounded text-amber-400 focus:ring-amber-400"
-                          />
-                          <span>Expiry date unknown</span>
-                        </label>
-                      </div>
-
-                      {!formData.expiryUnknown && (
-                        <input
-                          type="date"
-                          id="licenceExpiryDate"
-                          name="licenceExpiryDate"
-                          value={formData.licenceExpiryDate}
-                          onChange={(e) =>
-                            setFormData({ ...formData, licenceExpiryDate: e.target.value, expiryUnknown: false })
-                          }
-                          className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm font-mono"
-                        />
-                      )}
-                      <p className="text-[11px] text-slate-400">
-                        No training package selection needed. Our team will track your renewal and assist with RTO paperwork.
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      {/* Training Package / Course Dropdown */}
-                      <div>
-                        <label htmlFor="course" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5">
-                          Interested Driving Course *
-                        </label>
-                        <select
-                          id="course"
-                          name="course"
-                          value={formData.course}
-                          onChange={(e) => setFormData({ ...formData, course: e.target.value })}
-                          className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm"
-                        >
-                          {availableCourses.map((c) => (
-                            <option key={c.id} value={c.title}>
-                              {c.title} — {c.duration} ({c.fee})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Eligible Published Offers Dropdown */}
-                      {eligibleOffers.length > 0 && (
-                        <div>
-                          <label htmlFor="offer" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                            <Tag className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Apply an Active Offer (Optional)</span>
-                          </label>
-                          <select
-                            id="offer"
-                            name="offer"
-                            value={selectedOfferId}
-                            onChange={(e) => {
-                              const nextId = e.target.value;
-                              setSelectedOfferId(nextId);
-                              const nextOffer = eligibleOffers.find((o) => o.id === nextId);
-                              onOfferChange?.(nextOffer?.slug || null);
-                            }}
-                            className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm"
-                          >
-                            <option value="">Regular Package Terms (No Offer)</option>
-                            {eligibleOffers.map((offer) => (
-                              <option key={offer.id} value={offer.id}>
-                                {offer.title} ({offer.badge})
-                              </option>
-                            ))}
-                          </select>
-
-                          {activeSelectedOffer && (
-                            <p className="mt-1.5 text-xs text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-lg px-3 py-2">
-                              <strong>Selected Offer:</strong> {activeSelectedOffer.description}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {/* Message */}
-                  <div>
-                    <label htmlFor="message" className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-1.5">
-                      {serviceType === 'licence_renewal'
-                        ? 'Driving Licence Details / Questions (Optional)'
-                        : 'Preferred Timings or Questions (Optional)'}
-                    </label>
-                    <textarea
                       id="message"
                       name="message"
-                      rows={3}
-                      placeholder={
-                        serviceType === 'licence_renewal'
-                          ? 'e.g. KA-03 DL expiring next month, need address update or renewal assistance...'
-                          : 'e.g. I prefer 7 AM morning slot before office, or weekend training only...'
-                      }
+                      placeholder="e.g. Morning 7 AM slot or Ballari pickup"
                       value={formData.message}
                       onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-sm resize-none"
+                      className="dd-input px-3 w-full"
                     />
                   </div>
-
-                  {/* Submit Button */}
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full py-4 rounded-xl text-base font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition-all shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    {isSubmitting ? (
-                      <span className="flex items-center gap-2">
-                        <span className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
-                        <span>Sending Enquiry...</span>
-                      </span>
-                    ) : (
-                      <>
-                        <Send className="w-5 h-5" />
-                        <span>
-                          {serviceType === 'licence_renewal' ? 'Submit Renewal Enquiry' : 'Submit Enquiry'}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                </form>
+                </div>
               )}
-            </div>
-          </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+                <Button type="submit" variant="primary" disabled={isSubmitting}>
+                  {isSubmitting ? 'Opening WhatsApp...' : 'Continue on WhatsApp'}
+                </Button>
+                <p className="text-[12px] text-[#48686b]">
+                  WhatsApp opens a draft message. Review it and add your details before sending.
+                </p>
+              </div>
+            </form>
+          )}
         </div>
       </div>
     </section>

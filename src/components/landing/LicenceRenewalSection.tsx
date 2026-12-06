@@ -1,5 +1,6 @@
 import React from 'react';
-import { FileCheck2, ShieldCheck, CalendarCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Button } from '../common/Button';
 
 interface LicenceRenewalSectionProps {
   onEnquireRenewal: () => void;
@@ -14,54 +15,49 @@ export const LicenceRenewalSection: React.FC<LicenceRenewalSectionProps> = ({ on
     }
   };
 
+  const steps = [
+    { num: '01', text: 'Tell us what you need' },
+    { num: '02', text: 'Discuss documents and next steps' },
+    { num: '03', text: 'Get guidance from the GEM team' },
+  ];
+
   return (
-    <section
-      id="licence-renewal"
-      className="py-16 md:py-20 bg-slate-900 border-y border-slate-800/80 text-white relative scroll-mt-20"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl bg-gradient-to-br from-slate-800/95 via-slate-900 to-blue-950/70 border border-blue-700/40 p-7 sm:p-10 lg:p-12 shadow-2xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-8 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-900/60 border border-blue-700/60 text-blue-300 text-xs font-semibold uppercase tracking-wider">
-              <FileCheck2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>RTO Documentation & Licensing</span>
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
-              Licence Renewal Assistance
-            </h2>
-
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              Is your Driving Licence expiring soon or already expired? Let our RTO coordinators handle your Form 1A medical verification, Sarathi online application, and document submission without needing any driving training package.
+    <section id="licence-renewal" className="bg-white text-[#14383b] scroll-mt-16 border-y border-[#d6e7e6]">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-16">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 lg:gap-16">
+          {/* Left Copy */}
+          <div className="flex-1 flex flex-col items-start gap-4">
+            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+              ALREADY HAVE A LICENCE?
             </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-200 bg-slate-900/70 px-3.5 py-2.5 rounded-xl border border-slate-800">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>No training package needed</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-200 bg-slate-900/70 px-3.5 py-2.5 rounded-xl border border-slate-800">
-                <CalendarCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>30-day renewal reminders</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-200 bg-slate-900/70 px-3.5 py-2.5 rounded-xl border border-slate-800">
-                <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
-                <span>Full RTO tracking support</span>
-              </div>
+            <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.25] text-[#14383b]">
+              Renewal help,
+              <br />
+              without the guesswork.
+            </h2>
+            <p className="text-[16px] leading-[1.45] text-[#48686b] max-w-xl">
+              You don’t need to book driving classes to ask for licence renewal assistance. Start a separate enquiry with GEM.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button variant="primary" onClick={handleClick}>
+                Get licence renewal assistance
+              </Button>
+              <Link to="/licence-renewal">
+                <Button variant="outline">View renewal guide</Button>
+              </Link>
             </div>
           </div>
 
-          <div className="lg:col-span-4 flex flex-col items-stretch lg:items-end justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleClick}
-              className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl text-sm sm:text-base font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition-all shadow-lg shadow-amber-500/20 cursor-pointer"
-            >
-              <span>Enquire about renewal</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <p className="text-xs text-slate-400 text-center lg:text-right">
-              Submit your name, mobile number &amp; expiry date if known.
+          {/* Right Steps Card */}
+          <div className="bg-[#effbfa] border border-[#d6e7e6] rounded-[16px] p-7 w-full lg:w-[480px] shrink-0 flex flex-col gap-5">
+            {steps.map((s) => (
+              <div key={s.num} className="flex items-start gap-4">
+                <span className="text-[13px] font-bold text-[#11656b] shrink-0">{s.num}</span>
+                <p className="text-[15px] font-medium text-[#14383b] leading-[1.4]">{s.text}</p>
+              </div>
+            ))}
+            <p className="text-[12px] text-[#48686b] pt-1">
+              No public account or staff login required.
             </p>
           </div>
         </div>

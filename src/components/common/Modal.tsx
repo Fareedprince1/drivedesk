@@ -45,30 +45,34 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-fade-in">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#14383b]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6 animate-fade-in">
       <div
         className="fixed inset-0"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
-        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden transform transition-all z-10`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white dark:bg-slate-900 rounded-[12px] shadow-xl border border-[#d6e7e6] dark:border-slate-800 overflow-hidden transform transition-all z-10`}
       >
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+        <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#d6e7e6] dark:border-slate-800 bg-[#effbfa]/70 dark:bg-slate-900/50">
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
+            <h3 className="text-[18px] sm:text-[20px] font-semibold text-[#14383b] dark:text-white leading-snug">
+              {title}
+            </h3>
             {description && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{description}</p>
+              <p className="text-[13px] text-[#48686b] dark:text-slate-400 mt-0.5">{description}</p>
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            className="p-1.5 rounded-[8px] text-[#48686b] hover:text-[#14383b] dark:hover:text-slate-200 hover:bg-[#d4f3f1] dark:hover:bg-slate-800 transition cursor-pointer"
+            aria-label="Close modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-4 sm:p-6 max-h-[85vh] overflow-y-auto">{children}</div>
+        <div className="p-5 sm:p-6 max-h-[85vh] overflow-y-auto">{children}</div>
       </div>
     </div>
   );
