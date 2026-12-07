@@ -6,10 +6,17 @@ interface VideoPosterProps {
   order: number;
   orientation?: VideoOrientation;
   posterUrl?: string;
+  videoUrl?: string;
+  autoPlayPreview?: boolean;
   title?: string;
   compact?: boolean;
   /** When true, renders true 9:16 portrait card aspect ratio (or 16:9 for landscape). */
   enforceAspectRatio?: boolean;
+}
+
+function isDirectVideoFile(url?: string): boolean {
+  if (!url) return false;
+  return !/(youtube\.com|youtu\.be|vimeo\.com)/i.test(url);
 }
 
 /**
@@ -20,6 +27,8 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
   order,
   orientation = 'portrait',
   posterUrl,
+  videoUrl,
+  autoPlayPreview = false,
   title,
   compact = false,
   enforceAspectRatio = true,
@@ -34,6 +43,37 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
     : isPortrait
       ? 'aspect-[9/16] w-full'
       : 'aspect-[16/9] w-full';
+
+  if (autoPlayPreview && isDirectVideoFile(videoUrl)) {
+    return (
+      <div
+        className={`relative overflow-hidden rounded-[10px] border border-[#d6e7e6] bg-[#14383b] group ${aspectClass}`}
+      >
+        <video
+          src={videoUrl}
+          poster={posterUrl}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-label={title || `School video ${numStr}`}
+          className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14383b]/70 via-transparent to-[#14383b]/30" />
+        <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between text-white text-[10px] font-bold tracking-[0.8px]">
+          <span>GEM  /  LESSON LIBRARY</span>
+          <span>{isPortrait ? '9:16' : '16:9'}</span>
+        </div>
+        <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-end justify-between">
+          <span className="text-[40px] font-bold leading-none text-white">{numStr}</span>
+          <span className="w-11 h-11 rounded-full bg-white text-[#11656b] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+            <Play className="w-5 h-5 fill-current ml-0.5" />
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   if (posterUrl) {
     return (

@@ -69,6 +69,8 @@ export const VideoGalleryPage: React.FC = () => {
                   order={video.order}
                   orientation={video.orientation || 'portrait'}
                   posterUrl={video.posterUrl}
+                  videoUrl={video.videoUrl}
+                  autoPlayPreview
                   title={video.title}
                   enforceAspectRatio
                 />

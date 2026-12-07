@@ -20,6 +20,19 @@ function formatSeconds(sec: number): string {
   return `${m}:${String(rem).padStart(2, '0')}`;
 }
 
+function getEmbedAutoplayUrl(url?: string, muted = true): string | null {
+  if (!url) return null;
+  const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+  if (ytMatch) {
+    return `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&mute=${muted ? 1 : 0}&playsinline=1&rel=0`;
+  }
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+  if (vimeoMatch) {
+    return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=${muted ? 1 : 0}&playsinline=1`;
+  }
+  return null;
+}
+
 /**
  * Matches `GEM • Player / School video 02 / Desktop` (9:16 portrait stage) & Fullscreen mode.
  */
@@ -32,26 +45,50 @@ export const VideoPlayerPage: React.FC = () => {
 
   const isPortrait = (video?.orientation || 'portrait') === 'portrait';
   const totalSeconds = parseDurationSeconds(video?.duration || '0:48');
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+
+  const embedUrl = getEmbedAutoplayUrl(video?.videoUrl, isMuted);
+  const isEmbed = Boolean(embedUrl);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  // Automatically start playback when opening/switching a video (fallback to muted if browser blocks unmuted autoplay)
+  useEffect(() => {
+    setCurrentTime(0);
+    setIsPlaying(true);
 
-  // Simulated timer when playing placeholder clips without a videoUrl
+    if (!video?.videoUrl || isEmbed) return;
+    const el = videoRef.current;
+    if (!el) return;
+
+    el.currentTime = 0;
+    const attemptPlay = async () => {
+      try {
+        await el.play();
+        setIsPlaying(true);
+      } catch {
+        el.muted = true;
+        setIsMuted(true);
+        try {
+          await el.play();
+          setIsPlaying(true);
+        } catch {
+          setIsPlaying(false);
+        }
+      }
+    };
+    attemptPlay();
+  }, [video?.id, video?.videoUrl, isEmbed]);
+
+  // Simulated timer when auto-playing placeholder clips without a videoUrl
   useEffect(() => {
     if (!isPlaying || video?.videoUrl) return;
     const timer = window.setInterval(() => {
-      setCurrentTime((prev) => {
-        if (prev + 1 >= totalSeconds) {
-          setIsPlaying(false);
-          return 0;
-        }
-        return prev + 1;
-      });
+      setCurrentTime((prev) => (prev + 1 >= totalSeconds ? 0 : prev + 1));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [isPlaying, totalSeconds, video?.videoUrl]);
@@ -163,17 +200,30 @@ export const VideoPlayerPage: React.FC = () => {
                       : 'aspect-video w-full max-w-[768px]'
                 }`}
               >
-                <video
-                  ref={videoRef}
-                  src={video.videoUrl}
-                  poster={video.posterUrl}
-                  playsInline
-                  muted={isMuted}
-                  onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-                  onEnded={() => setIsPlaying(false)}
-                  onClick={togglePlay}
-                  className="w-full h-full object-cover cursor-pointer"
-                />
+                {embedUrl ? (
+                  <iframe
+                    src={embedUrl}
+                    title={video.title}
+                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
+                ) : (
+                  <video
+                    ref={videoRef}
+                    src={video.videoUrl}
+                    poster={video.posterUrl}
+                    autoPlay
+                    playsInline
+                    muted={isMuted}
+                    onPlay={() => setIsPlaying(true)}
+                    onPause={() => setIsPlaying(false)}
+                    onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+                    onEnded={() => setIsPlaying(false)}
+                    onClick={togglePlay}
+                    className="w-full h-full object-cover cursor-pointer"
+                  />
+                )}
               </div>
             ) : (
               <div
@@ -184,7 +234,7 @@ export const VideoPlayerPage: React.FC = () => {
                     : `${isFullscreen ? 'w-full max-w-5xl' : 'w-full max-w-[768px]'} aspect-video bg-[#11656b] text-white`
                 }`}
               >
-                <Video className="w-11 h-11 opacity-90" />
+                <Video className={`w-11 h-11 opacity-90 ${isPlaying ? 'animate-pulse' : ''}`} />
                 <p className="text-[18px] sm:text-[20px] font-semibold">{video.title}</p>
                 <p
                   className={`text-[11px] font-bold tracking-[0.8px] ${
@@ -194,7 +244,7 @@ export const VideoPlayerPage: React.FC = () => {
                   ORIGINAL {isPortrait ? '9:16' : '16:9'}
                 </p>
                 <p className="text-[12px] opacity-80">
-                  {isPlaying ? 'Playing preview…' : 'Replaceable video placeholder'}
+                  {isPlaying ? 'Auto-playing preview…' : 'Paused — click to resume'}
                 </p>
               </div>
             )}
