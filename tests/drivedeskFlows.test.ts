@@ -464,6 +464,33 @@ async function runTests() {
   assert.equal(reloadedStats.amount_paid, 4000);
   assert.equal(reloadedStats.balance, 4000);
   console.log('PASS 7: Pay-in-Two 50%/50% fee invariant & balance tracking across reload');
+
+  // -------------------------------------------------------------------------
+  // 8. Video Gallery Catalog & Legacy Cache Hydration
+  // -------------------------------------------------------------------------
+  localStorage.removeItem('gem_videos');
+  const freshVideos = db.getVideos(true);
+  const v1 = freshVideos.find((v) => v.id === 'video-01');
+  const v2 = freshVideos.find((v) => v.id === 'video-02');
+  const v3 = freshVideos.find((v) => v.id === 'video-03');
+  assert.equal(v1?.videoUrl, '/videos/school-video-01.mp4');
+  assert.equal(v1?.posterUrl, '/videos/school-video-01.jpg');
+  assert.equal(v2?.videoUrl, '/videos/school-video-02.mp4');
+  assert.equal(v3?.videoUrl, '/videos/school-video-03.mp4');
+
+  // Simulate older cached localStorage gem_videos without videoUrl + one custom Admin URL
+  localStorage.setItem(
+    'gem_videos',
+    JSON.stringify([
+      { id: 'video-01', order: 1, title: 'School video 01', duration: '0:48', orientation: 'portrait', status: 'published', featuredOnHomepage: true },
+      { id: 'video-02', order: 2, title: 'Custom Admin Clip', duration: '0:30', orientation: 'portrait', status: 'published', featuredOnHomepage: true, videoUrl: '/videos/custom.mp4' },
+    ])
+  );
+  const hydratedVideos = db.getVideos(true);
+  assert.equal(hydratedVideos.find((v) => v.id === 'video-01')?.videoUrl, '/videos/school-video-01.mp4');
+  assert.equal(hydratedVideos.find((v) => v.id === 'video-01')?.duration, '0:05');
+  assert.equal(hydratedVideos.find((v) => v.id === 'video-02')?.videoUrl, '/videos/custom.mp4');
+  console.log('PASS 8: Video gallery defaults & cached video hydration');
 }
 
 runTests().catch((err) => {

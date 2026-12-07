@@ -1425,7 +1425,25 @@ class DriveDeskStorage {
       list = DEFAULT_VIDEOS.map((v) => ({ ...v }));
       this.set(STORAGE_KEYS.VIDEOS, list);
     } else {
-      list = [...stored].sort((a, b) => a.order - b.order);
+      let hydrated = false;
+      list = [...stored]
+        .map((v) => {
+          const def = DEFAULT_VIDEOS.find((d) => d.id === v.id);
+          if (def && !v.videoUrl && def.videoUrl) {
+            hydrated = true;
+            return {
+              ...v,
+              videoUrl: def.videoUrl,
+              posterUrl: v.posterUrl || def.posterUrl,
+              duration: def.duration,
+            };
+          }
+          return v;
+        })
+        .sort((a, b) => a.order - b.order);
+      if (hydrated) {
+        this.set(STORAGE_KEYS.VIDEOS, list);
+      }
     }
     if (onlyPublished) {
       return list.filter((v) => v.status === 'published');

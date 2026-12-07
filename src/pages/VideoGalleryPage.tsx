@@ -1,15 +1,14 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { db } from '../lib/storage';
 import { BrandLockup } from '../components/common/BrandLockup';
 import { VideoPoster } from '../components/landing/VideoPoster';
 
 /**
  * Dedicated public Video Gallery page (`GEM • Video gallery / Desktop` & `Mobile`).
- * Displays all published school videos in 9:16 portrait format.
+ * Displays all published school videos continuously playing in 9:16 portrait format.
  */
 export const VideoGalleryPage: React.FC = () => {
-  const navigate = useNavigate();
   const videos = db.getVideos(true);
   const config = db.getLandingConfig();
   const serviceArea = config?.operatingDays || 'Ballari · Toranagallu · Vaddu · JSW Township';
@@ -44,7 +43,7 @@ export const VideoGalleryPage: React.FC = () => {
             Driving lesson videos
           </h1>
           <p className="text-[15px] sm:text-[16px] text-[#48686b] leading-[1.45]">
-            Browse {videos.length} lesson clips in 9:16 portrait format. Click any video to open the player.
+            Browse {videos.length} lesson clips playing automatically in 9:16 portrait format.
           </p>
         </div>
 
@@ -59,11 +58,9 @@ export const VideoGalleryPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {videos.map((video) => (
-              <button
+              <div
                 key={video.id}
-                type="button"
-                onClick={() => navigate(`/videos/${video.id}`)}
-                className="bg-white border border-[#d6e7e6] rounded-[14px] p-3 flex flex-col gap-3 text-left hover:border-[#11656b] transition-colors cursor-pointer"
+                className="bg-white border border-[#d6e7e6] rounded-[14px] p-3 flex flex-col gap-3 text-left"
               >
                 <VideoPoster
                   order={video.order}
@@ -82,11 +79,19 @@ export const VideoGalleryPage: React.FC = () => {
                     {video.duration}
                   </span>
                 </div>
-                <p className="text-[12px] text-[#48686b] leading-[1.35]">
-                  {video.orientation === 'landscape' ? 'Landscape (16:9)' : 'Portrait (9:16)'} ·{' '}
-                  {video.videoUrl ? 'Lesson video' : 'Demo placeholder'}
-                </p>
-              </button>
+                <div className="flex items-center justify-between gap-2 text-[12px] text-[#48686b] leading-[1.35]">
+                  <span>
+                    {video.orientation === 'landscape' ? 'Landscape (16:9)' : 'Portrait (9:16)'} ·{' '}
+                    {video.videoUrl ? 'Continuous loop' : 'Demo clip'}
+                  </span>
+                  <Link
+                    to={`/videos/${video.id}`}
+                    className="font-semibold text-[#11656b] hover:underline shrink-0"
+                  >
+                    Expand →
+                  </Link>
+                </div>
+              </div>
             ))}
           </div>
         )}

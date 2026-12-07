@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Play } from 'lucide-react';
 import type { VideoOrientation } from '../../types';
 
@@ -35,6 +35,15 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
 }) => {
   const numStr = String(order).padStart(2, '0');
   const isPortrait = orientation === 'portrait';
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    if (!autoPlayPreview || !isDirectVideoFile(videoUrl)) return;
+    const el = videoElRef.current;
+    if (!el) return;
+    el.muted = true;
+    el.play().catch(() => {});
+  }, [autoPlayPreview, videoUrl]);
 
   const aspectClass = !enforceAspectRatio
     ? isPortrait
@@ -47,28 +56,40 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
   if (autoPlayPreview && isDirectVideoFile(videoUrl)) {
     return (
       <div
-        className={`relative overflow-hidden rounded-[10px] border border-[#d6e7e6] bg-[#14383b] group ${aspectClass}`}
+        className={`relative overflow-hidden rounded-[10px] border border-[#d6e7e6] bg-[#14383b] select-none ${aspectClass}`}
       >
         <video
+          ref={videoElRef}
           src={videoUrl}
           poster={posterUrl}
           autoPlay
           muted
           loop
           playsInline
-          preload="metadata"
+          preload="auto"
+          disablePictureInPicture
+          onCanPlay={(e) => {
+            if (e.currentTarget.paused) {
+              e.currentTarget.play().catch(() => {});
+            }
+          }}
+          onPause={(e) => {
+            if (document.visibilityState === 'visible') {
+              e.currentTarget.play().catch(() => {});
+            }
+          }}
           aria-label={title || `School video ${numStr}`}
-          className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+          className="w-full h-full object-cover pointer-events-none"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14383b]/70 via-transparent to-[#14383b]/30" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14383b]/65 via-transparent to-[#14383b]/25" />
         <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between text-white text-[10px] font-bold tracking-[0.8px]">
           <span>GEM  /  LESSON LIBRARY</span>
           <span>{isPortrait ? '9:16' : '16:9'}</span>
         </div>
         <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-end justify-between">
           <span className="text-[40px] font-bold leading-none text-white">{numStr}</span>
-          <span className="w-11 h-11 rounded-full bg-white text-[#11656b] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-            <Play className="w-5 h-5 fill-current ml-0.5" />
+          <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#11656b] text-[10px] font-bold uppercase tracking-[0.6px] shadow-xs">
+            Playing
           </span>
         </div>
       </div>

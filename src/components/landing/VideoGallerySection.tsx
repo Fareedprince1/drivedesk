@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { SchoolVideoItem } from '../../types';
 import { Button } from '../common/Button';
 import { VideoPoster } from './VideoPoster';
@@ -10,11 +10,9 @@ interface VideoGallerySectionProps {
 
 /**
  * Homepage "Watch our driving lessons" section (node 28:559), displaying up to 3 featured
- * published videos in 9:16 portrait format and linking to the full `/videos` library.
+ * published videos continuously looping in 9:16 portrait format and linking to `/videos`.
  */
 export const VideoGallerySection: React.FC<VideoGallerySectionProps> = ({ videos }) => {
-  const navigate = useNavigate();
-
   const publishedVideos = (videos || []).filter((v) => v.status === 'published');
   if (publishedVideos.length === 0) return null;
 
@@ -36,14 +34,12 @@ export const VideoGallerySection: React.FC<VideoGallerySectionProps> = ({ videos
           </p>
         </div>
 
-        {/* 3 Featured 9:16 Portrait Video Cards */}
+        {/* 3 Featured 9:16 Portrait Continuous Looping Video Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 max-w-[960px]">
           {displayList.map((video) => (
-            <button
+            <div
               key={video.id}
-              type="button"
-              onClick={() => navigate(`/videos/${video.id}`)}
-              className="bg-white border border-[#d6e7e6] rounded-[14px] p-3 flex flex-col gap-3 text-left hover:border-[#11656b] transition-colors cursor-pointer"
+              className="bg-white border border-[#d6e7e6] rounded-[14px] p-3 flex flex-col gap-3 text-left"
             >
               <VideoPoster
                 order={video.order}
@@ -64,9 +60,9 @@ export const VideoGallerySection: React.FC<VideoGallerySectionProps> = ({ videos
               </div>
               <p className="text-[12px] text-[#48686b] leading-[1.35]">
                 {video.orientation === 'landscape' ? 'Landscape (16:9)' : 'Portrait (9:16)'} ·{' '}
-                {video.videoUrl ? 'Lesson video' : 'Demo placeholder'}
+                {video.videoUrl ? 'Continuous preview' : 'Demo preview'}
               </p>
-            </button>
+            </div>
           ))}
         </div>
 

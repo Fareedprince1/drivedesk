@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Play, Pause, Volume2, VolumeX, Maximize2, Minimize2, Video } from 'lucide-react';
+import { Volume2, VolumeX, Maximize2, Minimize2, Video } from 'lucide-react';
 import { db } from '../lib/storage';
 import { BrandLockup } from '../components/common/BrandLockup';
 import { Button } from '../components/common/Button';
@@ -24,17 +24,18 @@ function getEmbedAutoplayUrl(url?: string, muted = true): string | null {
   if (!url) return null;
   const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
   if (ytMatch) {
-    return `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&mute=${muted ? 1 : 0}&playsinline=1&rel=0`;
+    return `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&mute=${muted ? 1 : 0}&loop=1&playlist=${ytMatch[1]}&controls=0&playsinline=1&rel=0`;
   }
   const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
   if (vimeoMatch) {
-    return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=${muted ? 1 : 0}&playsinline=1`;
+    return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=${muted ? 1 : 0}&loop=1&background=1&playsinline=1`;
   }
   return null;
 }
 
 /**
  * Matches `GEM • Player / School video 02 / Desktop` (9:16 portrait stage) & Fullscreen mode.
+ * Videos always play continuously in an automatic loop with no manual play/pause control.
  */
 export const VideoPlayerPage: React.FC = () => {
   const { videoId } = useParams<{ videoId: string }>();
@@ -45,7 +46,6 @@ export const VideoPlayerPage: React.FC = () => {
 
   const isPortrait = (video?.orientation || 'portrait') === 'portrait';
   const totalSeconds = parseDurationSeconds(video?.duration || '0:48');
-  const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -56,10 +56,9 @@ export const VideoPlayerPage: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
-  // Automatically start playback when opening/switching a video (fallback to muted if browser blocks unmuted autoplay)
+  // Continuously play automatically when opening/switching a video (fall back to muted if browser blocks unmuted autoplay)
   useEffect(() => {
     setCurrentTime(0);
-    setIsPlaying(true);
 
     if (!video?.videoUrl || isEmbed) return;
     const el = videoRef.current;
@@ -69,29 +68,23 @@ export const VideoPlayerPage: React.FC = () => {
     const attemptPlay = async () => {
       try {
         await el.play();
-        setIsPlaying(true);
       } catch {
         el.muted = true;
         setIsMuted(true);
-        try {
-          await el.play();
-          setIsPlaying(true);
-        } catch {
-          setIsPlaying(false);
-        }
+        el.play().catch(() => {});
       }
     };
     attemptPlay();
   }, [video?.id, video?.videoUrl, isEmbed]);
 
-  // Simulated timer when auto-playing placeholder clips without a videoUrl
+  // Continuous loop timer for placeholder clips without a videoUrl
   useEffect(() => {
-    if (!isPlaying || video?.videoUrl) return;
+    if (video?.videoUrl) return;
     const timer = window.setInterval(() => {
       setCurrentTime((prev) => (prev + 1 >= totalSeconds ? 0 : prev + 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isPlaying, totalSeconds, video?.videoUrl]);
+  }, [totalSeconds, video?.videoUrl]);
 
   useEffect(() => {
     const handleFsChange = () => {
@@ -111,20 +104,6 @@ export const VideoPlayerPage: React.FC = () => {
       </div>
     );
   }
-
-  const togglePlay = () => {
-    if (video.videoUrl && videoRef.current) {
-      if (videoRef.current.paused) {
-        videoRef.current.play();
-        setIsPlaying(true);
-      } else {
-        videoRef.current.pause();
-        setIsPlaying(false);
-      }
-      return;
-    }
-    setIsPlaying((prev) => !prev);
-  };
 
   const toggleSound = () => {
     const nextMuted = !isMuted;
@@ -206,7 +185,7 @@ export const VideoPlayerPage: React.FC = () => {
                     title={video.title}
                     allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                     allowFullScreen
-                    className="w-full h-full border-0"
+                    className="w-full h-full border-0 pointer-events-none"
                   />
                 ) : (
                   <video
@@ -214,27 +193,29 @@ export const VideoPlayerPage: React.FC = () => {
                     src={video.videoUrl}
                     poster={video.posterUrl}
                     autoPlay
+                    loop
                     playsInline
                     muted={isMuted}
-                    onPlay={() => setIsPlaying(true)}
-                    onPause={() => setIsPlaying(false)}
+                    disablePictureInPicture
+                    onPause={(e) => {
+                      if (document.visibilityState === 'visible') {
+                        e.currentTarget.play().catch(() => {});
+                      }
+                    }}
                     onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-                    onEnded={() => setIsPlaying(false)}
-                    onClick={togglePlay}
-                    className="w-full h-full object-cover cursor-pointer"
+                    className="w-full h-full object-cover pointer-events-none select-none"
                   />
                 )}
               </div>
             ) : (
               <div
-                onClick={togglePlay}
-                className={`rounded-[8px] flex flex-col items-center justify-center text-center p-4 gap-2 cursor-pointer transition-all ${
+                className={`rounded-[8px] flex flex-col items-center justify-center text-center p-4 gap-2 select-none ${
                   isPortrait
                     ? `${isFullscreen ? 'h-[78vh]' : 'h-[432px]'} aspect-[9/16] bg-[#d4f3f1] text-[#14383b]`
                     : `${isFullscreen ? 'w-full max-w-5xl' : 'w-full max-w-[768px]'} aspect-video bg-[#11656b] text-white`
                 }`}
               >
-                <Video className={`w-11 h-11 opacity-90 ${isPlaying ? 'animate-pulse' : ''}`} />
+                <Video className="w-11 h-11 opacity-90 animate-pulse" />
                 <p className="text-[18px] sm:text-[20px] font-semibold">{video.title}</p>
                 <p
                   className={`text-[11px] font-bold tracking-[0.8px] ${
@@ -243,43 +224,22 @@ export const VideoPlayerPage: React.FC = () => {
                 >
                   ORIGINAL {isPortrait ? '9:16' : '16:9'}
                 </p>
-                <p className="text-[12px] opacity-80">
-                  {isPlaying ? 'Auto-playing preview…' : 'Paused — click to resume'}
-                </p>
+                <p className="text-[12px] opacity-80">Continuous lesson preview…</p>
               </div>
             )}
           </div>
 
-          {/* Timeline Track */}
-          <div
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-              const nextSec = ratio * totalSeconds;
-              setCurrentTime(nextSec);
-              if (videoRef.current) videoRef.current.currentTime = nextSec;
-            }}
-            className="w-full h-1.5 bg-[#11656b]/40 rounded-full overflow-hidden cursor-pointer"
-          >
+          {/* Continuous Progress Track */}
+          <div className="w-full h-1.5 bg-[#11656b]/40 rounded-full overflow-hidden">
             <div
               style={{ width: `${progressPct}%` }}
               className="h-full bg-[#9adfda] transition-all"
             />
           </div>
 
-          {/* Playback Controls Row */}
+          {/* Playback Controls Row (Sound & Fullscreen only; playback runs continuously) */}
           <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
-              {/* GEM / Playback control */}
-              <button
-                type="button"
-                onClick={togglePlay}
-                className="bg-[#effbfa] border border-[#d6e7e6] rounded-[8px] px-3 py-2 flex items-center gap-2 text-[13px] font-semibold text-[#14383b] hover:bg-[#d4f3f1] cursor-pointer"
-              >
-                {isPlaying ? <Pause className="w-4 h-4 text-[#11656b]" /> : <Play className="w-4 h-4 text-[#11656b]" />}
-                <span>{isPlaying ? 'Pause' : 'Play'}</span>
-              </button>
-
               {/* GEM / Sound control */}
               <button
                 type="button"
