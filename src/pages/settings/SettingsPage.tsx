@@ -20,10 +20,14 @@ import {
   Eye,
   Sparkles,
   Tag,
+  Video,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
-import type { Package, SchoolSettings, ActivityLogItem, LandingPageConfig, LandingOfferConfig } from '../../types';
+import type { Package, SchoolSettings, ActivityLogItem, LandingPageConfig, LandingOfferConfig, SchoolVideoItem } from '../../types';
 import { DEFAULT_LANDING_CONFIG, DEFAULT_OFFERS } from '../../data/landingData';
+import { VideoPoster } from '../../components/landing/VideoPoster';
 import { formatINR, formatDateTime, getTodayIST } from '../../lib/formatters';
 import { Modal } from '../../components/common/Modal';
 import { Badge } from '../../components/common/Badge';
@@ -34,20 +38,20 @@ export const SettingsPage: React.FC = () => {
   const { user, isAdmin, role } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<'packages' | 'offers' | 'profile' | 'rules' | 'staff' | 'logs' | 'landing'>(() => {
-    if (requestedTab === 'offers' || requestedTab === 'landing' || requestedTab === 'profile' || requestedTab === 'rules' || requestedTab === 'staff' || requestedTab === 'logs') {
+  const [activeTab, setActiveTab] = useState<'packages' | 'offers' | 'videos' | 'profile' | 'rules' | 'staff' | 'logs' | 'landing'>(() => {
+    if (requestedTab === 'offers' || requestedTab === 'videos' || requestedTab === 'landing' || requestedTab === 'profile' || requestedTab === 'rules' || requestedTab === 'staff' || requestedTab === 'logs') {
       return requestedTab;
     }
     return 'packages';
   });
 
   useEffect(() => {
-    if (requestedTab === 'offers' || requestedTab === 'landing' || requestedTab === 'packages' || requestedTab === 'profile' || requestedTab === 'rules' || requestedTab === 'staff' || requestedTab === 'logs') {
+    if (requestedTab === 'offers' || requestedTab === 'videos' || requestedTab === 'landing' || requestedTab === 'packages' || requestedTab === 'profile' || requestedTab === 'rules' || requestedTab === 'staff' || requestedTab === 'logs') {
       setActiveTab(requestedTab);
     }
   }, [requestedTab]);
 
-  const handleSelectTab = (tab: 'packages' | 'offers' | 'profile' | 'rules' | 'staff' | 'logs' | 'landing') => {
+  const handleSelectTab = (tab: 'packages' | 'offers' | 'videos' | 'profile' | 'rules' | 'staff' | 'logs' | 'landing') => {
     setActiveTab(tab);
     setSearchParams(tab === 'packages' ? {} : { tab });
   };
@@ -58,6 +62,21 @@ export const SettingsPage: React.FC = () => {
   const [landingConfig, setLandingConfig] = useState<LandingPageConfig>(() => db.getLandingConfig());
   const [offers, setOffers] = useState<LandingOfferConfig[]>(() => db.getOffers());
   const [offerError, setOfferError] = useState('');
+  const [videos, setVideos] = useState<SchoolVideoItem[]>(() => db.getVideos(false));
+  const [isReorderingVideos, setIsReorderingVideos] = useState(false);
+  const [editingVideo, setEditingVideo] = useState<SchoolVideoItem | null>(null);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+  const [videoForm, setVideoForm] = useState({
+    title: '',
+    duration: '0:55',
+    orientation: 'portrait' as 'portrait' | 'landscape',
+    status: 'published' as 'published' | 'draft',
+    featuredOnHomepage: false,
+    videoUrl: '',
+    posterUrl: '',
+    description: '',
+  });
+  const [videoError, setVideoError] = useState('');
 
   // Package Modal State
   const [isPkgModalOpen, setIsPkgModalOpen] = useState(false);
@@ -606,6 +625,18 @@ export const SettingsPage: React.FC = () => {
         >
           <Tag className="w-4 h-4" />
           <span>Special Offers ({offers.filter((o) => o.status === 'published').length}/{offers.length})</span>
+        </button>
+
+        <button
+          onClick={() => handleSelectTab('videos')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            activeTab === 'videos'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Video className="w-4 h-4" />
+          <span>Video Gallery ({videos.filter((v) => v.status === 'published').length}/{videos.length})</span>
         </button>
 
         <button
@@ -1360,6 +1391,7 @@ export const SettingsPage: React.FC = () => {
                 { key: 'courses' as const, label: 'Course Packages', desc: 'Two-Wheeler, Car & Licence cards' },
                 { key: 'offers' as const, label: 'Special Offers CMS', desc: 'Published offers & birthday discount cards' },
                 { key: 'renewal' as const, label: 'Licence Renewal', desc: 'Licence renewal assistance banner & link' },
+                { key: 'videoGallery' as const, label: 'Video Gallery', desc: '9:16 driving lesson videos & library link' },
                 { key: 'whyUs' as const, label: 'Why Choose Us', desc: '6 key academy benefits & badges' },
                 { key: 'howItWorks' as const, label: 'How It Works', desc: '4 sequential steps for learners' },
                 { key: 'trafficRules' as const, label: 'Traffic Rules', desc: 'Interactive road signs library' },
@@ -1703,6 +1735,393 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           {renderOffersCmsPanel('Special Offers & Promotions CMS')}
+        </div>
+      )}
+
+      {/* TAB CONTENT: VIDEO GALLERY CMS (node 28:19403) */}
+      {activeTab === 'videos' && (
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingVideo(null);
+                  setVideoError('');
+                  setVideoForm({
+                    title: `School video ${String(videos.length + 1).padStart(2, '0')}`,
+                    duration: '0:55',
+                    orientation: 'portrait',
+                    status: 'published',
+                    featuredOnHomepage: false,
+                    videoUrl: '',
+                    posterUrl: '',
+                    description: '',
+                  });
+                  setIsVideoModalOpen(true);
+                }}
+                className="px-4 py-2.5 rounded-[10px] bg-[#11656b] hover:bg-[#0d5257] text-white text-[13px] font-semibold cursor-pointer"
+              >
+                + Add video
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsReorderingVideos((prev) => !prev)}
+                className={`px-4 py-2.5 rounded-[10px] border text-[13px] font-semibold cursor-pointer ${
+                  isReorderingVideos
+                    ? 'bg-[#9adfda] border-[#7fd2cc] text-[#14383b]'
+                    : 'bg-white border-[#d6e7e6] text-[#11656b] hover:bg-[#effbfa]'
+                }`}
+              >
+                {isReorderingVideos ? 'Done reordering' : 'Reorder videos'}
+              </button>
+              <a
+                href="/videos"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-white border border-[#d6e7e6] text-[#11656b] text-[13px] font-semibold hover:bg-[#effbfa]"
+              >
+                <span>Public preview</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+
+          {videoError && (
+            <div className="p-3 rounded-[8px] bg-[#fde9e8] border border-[#f4c7c5] text-[12px] font-semibold text-[#9d3439]">
+              {videoError}
+            </div>
+          )}
+
+          <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 space-y-4">
+            <div>
+              <h2 className="text-[18px] font-semibold text-[#14383b] dark:text-white">School videos</h2>
+              <p className="text-[12px] text-[#48686b]">
+                {videos.length} video records · {videos.filter((v) => v.status === 'published').length} published ·{' '}
+                {videos.filter((v) => v.featuredOnHomepage).length} featured (max 3 on homepage · 9:16 portrait default)
+              </p>
+            </div>
+
+            <div className="hidden md:grid md:grid-cols-12 gap-3 items-center bg-[#d4f3f1] px-4 py-2.5 rounded-[8px] text-[11px] font-bold uppercase text-[#11656b]">
+              <span className="col-span-5">THUMBNAIL &amp; TITLE</span>
+              <span className="col-span-1 text-center">ORDER</span>
+              <span className="col-span-2">HOMEPAGE</span>
+              <span className="col-span-2">PUBLICATION</span>
+              <span className="col-span-2 text-right">EDIT</span>
+            </div>
+
+            <div className="divide-y divide-[#d6e7e6] dark:divide-slate-800">
+              {videos.map((video, idx) => {
+                const isPublished = video.status === 'published';
+                return (
+                  <div
+                    key={video.id}
+                    className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center py-3 px-2 rounded-[8px] hover:bg-[#effbfa]/70 transition"
+                  >
+                    <div className="md:col-span-5 flex items-center gap-3.5 min-w-0">
+                      <div className="w-14 shrink-0">
+                        <VideoPoster
+                          order={video.order}
+                          orientation={video.orientation || 'portrait'}
+                          posterUrl={video.posterUrl}
+                          title={video.title}
+                          compact
+                          enforceAspectRatio={false}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-[#14383b] dark:text-white truncate">
+                          {video.title}
+                        </p>
+                        <p className="text-[12px] text-[#48686b]">
+                          {video.duration} · {video.orientation === 'landscape' ? 'Landscape (16:9)' : 'Portrait (9:16)'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-1 flex items-center justify-start md:justify-center gap-1">
+                      <span className="text-[13px] font-semibold text-[#14383b] font-mono">
+                        {String(video.order).padStart(2, '0')}
+                      </span>
+                      {isReorderingVideos && (
+                        <div className="flex flex-col">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => {
+                              const copy = [...videos];
+                              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                              setVideos(db.saveVideos(copy, role));
+                            }}
+                            className="p-0.5 text-[#11656b] disabled:opacity-30 cursor-pointer"
+                            aria-label="Move up"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === videos.length - 1}
+                            onClick={() => {
+                              const copy = [...videos];
+                              [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
+                              setVideos(db.saveVideos(copy, role));
+                            }}
+                            className="p-0.5 text-[#11656b] disabled:opacity-30 cursor-pointer"
+                            aria-label="Move down"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVideoError('');
+                          const featuredCount = videos.filter((v) => v.featuredOnHomepage).length;
+                          if (!video.featuredOnHomepage && featuredCount >= 3) {
+                            setVideoError('Maximum 3 videos can be featured on the homepage. Unfeature one first.');
+                            return;
+                          }
+                          const next = videos.map((v) =>
+                            v.id === video.id ? { ...v, featuredOnHomepage: !v.featuredOnHomepage } : v
+                          );
+                          setVideos(db.saveVideos(next, role));
+                        }}
+                        className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
+                          video.featuredOnHomepage
+                            ? 'bg-[#9adfda] text-[#14383b]'
+                            : 'bg-[#effbfa] text-[#48686b] border border-[#d6e7e6]'
+                        }`}
+                      >
+                        {video.featuredOnHomepage ? 'Featured' : 'Not featured'}
+                      </button>
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVideoError('');
+                          const next = videos.map((v) =>
+                            v.id === video.id
+                              ? { ...v, status: (isPublished ? 'draft' : 'published') as 'published' | 'draft' }
+                              : v
+                          );
+                          setVideos(db.saveVideos(next, role));
+                        }}
+                        className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
+                          isPublished
+                            ? 'bg-[#d4f3f1] text-[#11656b]'
+                            : 'bg-[#effbfa] text-[#48686b] border border-[#d6e7e6]'
+                        }`}
+                      >
+                        {isPublished ? '✓ Published' : 'Draft'}
+                      </button>
+                    </div>
+
+                    <div className="md:col-span-2 flex justify-start md:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVideo(video);
+                          setVideoError('');
+                          setVideoForm({
+                            title: video.title,
+                            duration: video.duration,
+                            orientation: video.orientation || 'portrait',
+                            status: video.status,
+                            featuredOnHomepage: video.featuredOnHomepage,
+                            videoUrl: video.videoUrl || '',
+                            posterUrl: video.posterUrl || '',
+                            description: video.description || '',
+                          });
+                          setIsVideoModalOpen(true);
+                        }}
+                        className="px-3.5 py-1.5 rounded-[8px] bg-white border border-[#d6e7e6] text-[#11656b] text-[12px] font-semibold hover:bg-[#effbfa] cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <Modal
+            isOpen={isVideoModalOpen}
+            onClose={() => setIsVideoModalOpen(false)}
+            title={editingVideo ? `Edit ${editingVideo.title}` : 'Add School Video'}
+            description="Configure 9:16 portrait (or 16:9) video details, playback URL, and homepage visibility."
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setVideoError('');
+                const featuredElsewhere = videos.filter(
+                  (v) => v.featuredOnHomepage && v.id !== editingVideo?.id
+                ).length;
+                if (videoForm.featuredOnHomepage && featuredElsewhere >= 3) {
+                  setVideoError('Maximum 3 videos can be featured on the homepage.');
+                  return;
+                }
+                if (editingVideo) {
+                  const next = videos.map((v) =>
+                    v.id === editingVideo.id ? { ...v, ...videoForm } : v
+                  );
+                  setVideos(db.saveVideos(next, role));
+                } else {
+                  const newItem: SchoolVideoItem = {
+                    id: `video-${Date.now()}`,
+                    order: videos.length + 1,
+                    ...videoForm,
+                  };
+                  setVideos(db.saveVideos([...videos, newItem], role));
+                }
+                setIsVideoModalOpen(false);
+                setSaveMessage('Video gallery updated!');
+                setTimeout(() => setSaveMessage(''), 3000);
+              }}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Video title *</label>
+                  <input
+                    type="text"
+                    required
+                    value={videoForm.title}
+                    onChange={(e) => setVideoForm({ ...videoForm, title: e.target.value })}
+                    className="dd-input w-full px-3"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Duration *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="0:48"
+                    value={videoForm.duration}
+                    onChange={(e) => setVideoForm({ ...videoForm, duration: e.target.value })}
+                    className="dd-input w-full px-3"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Format / Aspect ratio</label>
+                  <select
+                    value={videoForm.orientation}
+                    onChange={(e) =>
+                      setVideoForm({ ...videoForm, orientation: e.target.value as 'portrait' | 'landscape' })
+                    }
+                    className="dd-input w-full px-3"
+                  >
+                    <option value="portrait">Portrait (9:16)</option>
+                    <option value="landscape">Landscape (16:9)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Publication status</label>
+                  <select
+                    value={videoForm.status}
+                    onChange={(e) =>
+                      setVideoForm({ ...videoForm, status: e.target.value as 'published' | 'draft' })
+                    }
+                    className="dd-input w-full px-3"
+                  >
+                    <option value="published">Published</option>
+                    <option value="draft">Draft</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+                  Video File / MP4 URL (optional)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://.../lesson-clip.mp4"
+                  value={videoForm.videoUrl}
+                  onChange={(e) => setVideoForm({ ...videoForm, videoUrl: e.target.value })}
+                  className="dd-input w-full px-3"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+                  Custom Poster Image URL (optional)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://.../poster.jpg"
+                  value={videoForm.posterUrl}
+                  onChange={(e) => setVideoForm({ ...videoForm, posterUrl: e.target.value })}
+                  className="dd-input w-full px-3"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Description</label>
+                <input
+                  type="text"
+                  value={videoForm.description}
+                  onChange={(e) => setVideoForm({ ...videoForm, description: e.target.value })}
+                  className="dd-input w-full px-3"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-[13px] font-medium text-[#14383b] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={videoForm.featuredOnHomepage}
+                  onChange={(e) => setVideoForm({ ...videoForm, featuredOnHomepage: e.target.checked })}
+                  className="accent-[#11656b]"
+                />
+                <span>Feature on homepage (“Watch our driving lessons”)</span>
+              </label>
+
+              <div className="flex items-center justify-between pt-2">
+                {editingVideo ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Remove "${editingVideo.title}" from Video Gallery?`)) {
+                        const next = videos.filter((v) => v.id !== editingVideo.id);
+                        setVideos(db.saveVideos(next, role));
+                        setIsVideoModalOpen(false);
+                      }
+                    }}
+                    className="text-[12px] font-semibold text-[#9d3439] hover:underline cursor-pointer"
+                  >
+                    Delete video
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsVideoModalOpen(false)}
+                    className="px-4 py-2 rounded-[8px] border border-[#d6e7e6] text-[12px] font-semibold text-[#48686b] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-[8px] bg-[#11656b] hover:bg-[#0d5257] text-white text-[12px] font-semibold cursor-pointer"
+                  >
+                    Save video
+                  </button>
+                </div>
+              </div>
+            </form>
+          </Modal>
         </div>
       )}
 

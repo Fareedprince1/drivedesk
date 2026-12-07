@@ -388,12 +388,28 @@ export interface RenewalCase {
   updated_at: string;
 }
 
+export type VideoOrientation = 'portrait' | 'landscape';
+
+export interface SchoolVideoItem {
+  id: string;
+  order: number;
+  title: string;
+  duration: string;
+  orientation: VideoOrientation;
+  status: 'published' | 'draft';
+  featuredOnHomepage: boolean;
+  videoUrl?: string;
+  posterUrl?: string;
+  description?: string;
+}
+
 // --- LANDING PAGE & CMS CONFIGURATION ---
 export interface LandingPageSections {
   hero: boolean;
   courses: boolean;
   offers?: boolean;
   renewal?: boolean;
+  videoGallery?: boolean;
   whyUs: boolean;
   howItWorks: boolean;
   trafficRules: boolean;
@@ -461,6 +477,7 @@ export interface LandingPageConfig {
   hero: LandingHeroConfig;
   courses: LandingCourseConfig[];
   offers?: LandingOfferConfig[];
+  videos?: SchoolVideoItem[];
   testimonials: LandingTestimonialConfig[];
   faqs: LandingFAQConfig[];
 }

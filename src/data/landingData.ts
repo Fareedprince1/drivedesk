@@ -6,6 +6,7 @@ import type {
   LandingOfferConfig,
   LandingTestimonialConfig,
   LandingFAQConfig,
+  SchoolVideoItem,
 } from '../types';
 
 export interface WhyUsItem {
@@ -103,6 +104,109 @@ export interface TrafficSignItem {
   iconType: 'stop' | 'speed50' | 'pedestrian' | 'giveway' | 'noUturn' | 'parking';
 }
 
+export const DEFAULT_VIDEOS: SchoolVideoItem[] = [
+  {
+    id: 'video-01',
+    order: 1,
+    title: 'School video 01',
+    duration: '0:48',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: true,
+    description: 'First moves, steering hold and mirror checks before starting on Ballari roads.',
+  },
+  {
+    id: 'video-02',
+    order: 2,
+    title: 'School video 02',
+    duration: '0:57',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: true,
+    description: 'Smooth clutch release and slow-speed traffic control in a dual-control car.',
+  },
+  {
+    id: 'video-03',
+    order: 3,
+    title: 'School video 03',
+    duration: '1:02',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: true,
+    description: 'Turning, lane discipline and everyday road confidence.',
+  },
+  {
+    id: 'video-04',
+    order: 4,
+    title: 'School video 04',
+    duration: '0:52',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: false,
+    description: 'Parallel and reverse parking step-by-step.',
+  },
+  {
+    id: 'video-05',
+    order: 5,
+    title: 'School video 05',
+    duration: '0:45',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: false,
+    description: 'Two-wheeler balance and figure-8 track practice.',
+  },
+  {
+    id: 'video-06',
+    order: 6,
+    title: 'School video 06',
+    duration: '1:10',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: false,
+    description: 'Hill start and ramp hold without rollback.',
+  },
+  {
+    id: 'video-07',
+    order: 7,
+    title: 'School video 07',
+    duration: '0:54',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: false,
+    description: 'Navigating busy junctions and pedestrian crossings.',
+  },
+  {
+    id: 'video-08',
+    order: 8,
+    title: 'School video 08',
+    duration: '1:05',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: false,
+    description: 'Highway merging and overtaking safely.',
+  },
+  {
+    id: 'video-09',
+    order: 9,
+    title: 'School video 09',
+    duration: '0:58',
+    orientation: 'portrait',
+    status: 'published',
+    featuredOnHomepage: false,
+    description: 'RTO driving test track walkthrough and tips.',
+  },
+  {
+    id: 'video-10',
+    order: 10,
+    title: 'School video 10',
+    duration: '1:12',
+    orientation: 'portrait',
+    status: 'draft',
+    featuredOnHomepage: false,
+    description: 'Night driving visibility and headlight etiquette.',
+  },
+];
+
 export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
   schoolName: 'GEM DRIVING SCHOOL',
   tagline: 'Car & two-wheeler training • Licence renewal assistance',
@@ -122,6 +226,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     courses: true,
     offers: true,
     renewal: true,
+    videoGallery: true,
     whyUs: false,
     howItWorks: true,
     trafficRules: false,
@@ -208,6 +313,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
   ],
 
   offers: DEFAULT_OFFERS,
+  videos: DEFAULT_VIDEOS,
 
   testimonials: [
     {

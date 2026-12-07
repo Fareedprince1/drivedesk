@@ -40,7 +40,7 @@ export const LicenceRenewalSection: React.FC<LicenceRenewalSectionProps> = ({ on
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Button variant="primary" onClick={handleClick}>
-                Get licence renewal assistance
+                Enquire about renewal
               </Button>
               <Link to="/licence-renewal">
                 <Button variant="outline">View renewal guide</Button>

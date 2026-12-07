@@ -27,12 +27,13 @@ import type {
   LandingCourseConfig,
   LandingOfferConfig,
   OfferBenefitType,
+  SchoolVideoItem,
   RenewalCase,
   RenewalFollowUpStatus,
   RenewalHistoryEntry,
 } from '../types';
 import { supabase } from './supabase';
-import { DEFAULT_LANDING_CONFIG, DEFAULT_OFFERS } from '../data/landingData';
+import { DEFAULT_LANDING_CONFIG, DEFAULT_OFFERS, DEFAULT_VIDEOS } from '../data/landingData';
 
 export function normalizeSource(source?: string | null): AttributionSource {
   const s = (source || '').trim().toLowerCase();
@@ -89,6 +90,7 @@ const STORAGE_KEYS = {
   ACTIVITY_LOG: 'gem_activity_log',
   ENQUIRIES: 'gem_enquiries',
   OFFERS: 'gem_offers',
+  VIDEOS: 'gem_videos',
   RENEWAL_CASES: 'gem_renewal_cases',
   INIT_FLAG: 'gem_clean_database_v3',
 };
@@ -1340,6 +1342,7 @@ class DriveDeskStorage {
     const stored = this.get<LandingPageConfig | null>(STORAGE_KEYS.LANDING_CONFIG, null);
     const activePackages = this.getPackages(true);
     const allOffers = this.getOffers(false);
+    const allVideos = this.getVideos(false);
 
     // Auto-sync showcase courses from active admin packages:
     const storedCourses = stored?.courses || [];
@@ -1362,6 +1365,7 @@ class DriveDeskStorage {
         ...DEFAULT_LANDING_CONFIG,
         courses,
         offers: allOffers,
+        videos: allVideos,
       };
     }
     return {
@@ -1369,6 +1373,7 @@ class DriveDeskStorage {
       ...stored,
       courses,
       offers: allOffers,
+      videos: allVideos,
       sections: {
         ...DEFAULT_LANDING_CONFIG.sections,
         ...(stored.sections || {}),
@@ -1410,6 +1415,47 @@ class DriveDeskStorage {
       window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
     }
     return config;
+  }
+
+  // --- VIDEO GALLERY CMS ---
+  getVideos(onlyPublished = false): SchoolVideoItem[] {
+    const stored = this.get<SchoolVideoItem[] | null>(STORAGE_KEYS.VIDEOS, null);
+    let list: SchoolVideoItem[];
+    if (!stored || stored.length === 0) {
+      list = DEFAULT_VIDEOS.map((v) => ({ ...v }));
+      this.set(STORAGE_KEYS.VIDEOS, list);
+    } else {
+      list = [...stored].sort((a, b) => a.order - b.order);
+    }
+    if (onlyPublished) {
+      return list.filter((v) => v.status === 'published');
+    }
+    return list;
+  }
+
+  saveVideos(videos: SchoolVideoItem[], role: UserRole = 'admin'): SchoolVideoItem[] {
+    const normalized = videos
+      .map((v, idx) => ({
+        ...v,
+        order: idx + 1,
+        orientation: v.orientation || 'portrait',
+      }))
+      .sort((a, b) => a.order - b.order);
+    this.set(STORAGE_KEYS.VIDEOS, normalized);
+    this.logActivity(
+      'UPDATE',
+      'settings',
+      'video_gallery',
+      `Updated Video Gallery (${normalized.filter((v) => v.status === 'published').length} published)`,
+      undefined,
+      normalized,
+      role
+    );
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+    return normalized;
   }
 
   // --- OFFERS CMS & BUSINESS LOGIC ---
@@ -2516,6 +2562,81 @@ class DriveDeskStorage {
     }
 
     return newCase;
+  }
+
+  /**
+   * Direct walk-in / phone / WhatsApp renewal entry (without requiring a prior public enquiry).
+   * Prevents duplicate open renewal cases for the same normalized phone number.
+   */
+  createDirectRenewalCase(
+    input: {
+      full_name: string;
+      phone: string;
+      source?: AttributionSource;
+      licence_number?: string;
+      licence_expiry_date?: string | null;
+      expiry_unknown?: boolean;
+      follow_up_date?: string;
+      notes?: string;
+    },
+    role: UserRole = 'admin'
+  ): { renewalCase: RenewalCase; isExistingDuplicate: boolean } {
+    const cleanPhone = input.phone.replace(/[^0-9]/g, '');
+    const cases = this.get<RenewalCase[]>(STORAGE_KEYS.RENEWAL_CASES, []);
+    const existingOpen = cases.find((c) => {
+      const cDigits = (c.phone || '').replace(/[^0-9]/g, '');
+      return cDigits && cleanPhone && cDigits.slice(-10) === cleanPhone.slice(-10) && c.follow_up_status !== 'completed';
+    });
+    if (existingOpen) {
+      return { renewalCase: existingOpen, isExistingDuplicate: true };
+    }
+
+    const now = new Date().toISOString();
+    const unknownExp = Boolean(input.expiry_unknown || !input.licence_expiry_date);
+    const noteParts = [
+      input.follow_up_date ? `Follow-up: ${input.follow_up_date}` : '',
+      input.notes?.trim() || '',
+    ].filter(Boolean);
+
+    const newCase: RenewalCase = {
+      id: generateUUID(),
+      enquiry_id: null,
+      full_name: input.full_name.trim(),
+      phone: input.phone.trim(),
+      licence_number: input.licence_number?.trim() || '',
+      licence_expiry_date: unknownExp ? null : (input.licence_expiry_date || null),
+      expiry_unknown: unknownExp,
+      follow_up_status: 'pending',
+      notes: noteParts.join(' · '),
+      reminder_days_before: 30,
+      last_completed_at: null,
+      history: [],
+      source: input.source || 'phone',
+      campaign: null,
+      admin_id: this.activeSchoolAdminId || undefined,
+      created_at: now,
+      updated_at: now,
+    };
+
+    cases.unshift(newCase);
+    this.set(STORAGE_KEYS.RENEWAL_CASES, cases);
+    this.logActivity(
+      'INSERT',
+      'renewal_cases',
+      newCase.id,
+      `Created direct renewal entry for ${newCase.full_name} (${newCase.phone})`,
+      undefined,
+      newCase,
+      role
+    );
+    this.syncToCloud('renewal_cases', 'insert', newCase);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
+    }
+
+    return { renewalCase: newCase, isExistingDuplicate: false };
   }
 
   updateRenewalCase(

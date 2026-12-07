@@ -5,6 +5,7 @@ import { Hero } from '../components/landing/Hero';
 import { Courses } from '../components/landing/Courses';
 import { OffersSection } from '../components/landing/OffersSection';
 import { LicenceRenewalSection } from '../components/landing/LicenceRenewalSection';
+import { VideoGallerySection } from '../components/landing/VideoGallerySection';
 import { WhyChooseUs } from '../components/landing/WhyChooseUs';
 import { HowItWorks } from '../components/landing/HowItWorks';
 import { TrafficRulesPreview } from '../components/landing/TrafficRulesPreview';
@@ -25,6 +26,7 @@ export const LandingPage: React.FC = () => {
   const [publishedOffers, setPublishedOffers] = useState<LandingOfferConfig[]>(() =>
     db.getPublishedOffers()
   );
+  const [publishedVideos, setPublishedVideos] = useState(() => db.getVideos(true));
 
   // Campaign & URL query parameters
   const urlSource = searchParams.get('source');
@@ -57,6 +59,7 @@ export const LandingPage: React.FC = () => {
       setLandingConfig(db.getLandingConfig());
       setPackages(db.getPackages(true));
       setPublishedOffers(db.getPublishedOffers());
+      setPublishedVideos(db.getVideos(true));
     };
     window.addEventListener('storage', handleUpdate);
     window.addEventListener('drivedesk_sync_complete', handleUpdate);
@@ -210,6 +213,11 @@ export const LandingPage: React.FC = () => {
         {/* 5. Licence Renewal Assistance */}
         {sections.renewal !== false && (
           <LicenceRenewalSection onEnquireRenewal={handleSelectRenewal} />
+        )}
+
+        {/* 5B. Watch Our Driving Lessons (9:16 Video Gallery Feature) */}
+        {sections.videoGallery !== false && (
+          <VideoGallerySection videos={publishedVideos} />
         )}
 
         {/* 6. Why Choose Us (Optional CMS Section) */}

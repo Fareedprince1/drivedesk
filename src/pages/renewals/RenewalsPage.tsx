@@ -51,6 +51,20 @@ export const RenewalsPage: React.FC = () => {
   // History Modal
   const [historyCase, setHistoryCase] = useState<RenewalCase | null>(null);
 
+  // New Renewal Entry Modal (node 28:36249)
+  const [isNewEntryOpen, setIsNewEntryOpen] = useState(false);
+  const [newEntryForm, setNewEntryForm] = useState({
+    full_name: '',
+    phone: '',
+    source: 'phone' as 'phone' | 'whatsapp' | 'other',
+    licence_expiry_date: '',
+    expiry_unknown: false,
+    follow_up_date: getTodayIST(),
+    notes: '',
+  });
+  const [newEntryError, setNewEntryError] = useState('');
+  const [duplicateCaseFound, setDuplicateCaseFound] = useState<RenewalCase | null>(null);
+
   useEffect(() => {
     const handleSync = () => setRefreshKey((k) => k + 1);
     window.addEventListener('storage', handleSync);
@@ -170,6 +184,50 @@ export const RenewalsPage: React.FC = () => {
     setRefreshKey((k) => k + 1);
   };
 
+  const handleSaveNewRenewalEntry = (e: React.FormEvent) => {
+    e.preventDefault();
+    setNewEntryError('');
+    setDuplicateCaseFound(null);
+
+    if (!newEntryForm.full_name.trim() || !newEntryForm.phone.trim()) {
+      setNewEntryError('Full name and mobile number are required.');
+      return;
+    }
+
+    const res = db.createDirectRenewalCase(
+      {
+        full_name: newEntryForm.full_name,
+        phone: newEntryForm.phone,
+        source: newEntryForm.source === 'other' ? 'walk_in' : newEntryForm.source,
+        licence_expiry_date: newEntryForm.expiry_unknown ? null : newEntryForm.licence_expiry_date || null,
+        expiry_unknown: newEntryForm.expiry_unknown || !newEntryForm.licence_expiry_date,
+        follow_up_date: newEntryForm.follow_up_date,
+        notes: newEntryForm.notes,
+      },
+      role
+    );
+
+    if (res.isExistingDuplicate) {
+      setDuplicateCaseFound(res.renewalCase);
+      setNewEntryError(
+        `An open renewal case already exists for ${res.renewalCase.full_name} (${res.renewalCase.phone}).`
+      );
+      return;
+    }
+
+    setIsNewEntryOpen(false);
+    setNewEntryForm({
+      full_name: '',
+      phone: '',
+      source: 'phone',
+      licence_expiry_date: '',
+      expiry_unknown: false,
+      follow_up_date: getTodayIST(),
+      notes: '',
+    });
+    setRefreshKey((k) => k + 1);
+  };
+
   const getFollowUpBadge = (status: RenewalFollowUpStatus) => {
     switch (status) {
       case 'pending':
@@ -200,6 +258,18 @@ export const RenewalsPage: React.FC = () => {
             Track driving licence renewals, 30-day expiry reminders, unknown-expiry follow-ups, and multi-cycle renewal history
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setNewEntryError('');
+            setDuplicateCaseFound(null);
+            setIsNewEntryOpen(true);
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#11656b] hover:bg-[#0d5257] text-white rounded-[10px] text-xs font-semibold transition cursor-pointer self-start sm:self-auto"
+        >
+          <span>+ New Renewal Entry</span>
+        </button>
       </div>
 
       {/* KPI Strip */}
@@ -699,6 +769,162 @@ export const RenewalsPage: React.FC = () => {
             ))}
           </div>
         )}
+      </Modal>
+
+      {/* New Renewal Entry Modal (node 28:36249) */}
+      <Modal
+        isOpen={isNewEntryOpen}
+        onClose={() => setIsNewEntryOpen(false)}
+        title="+ New Renewal Entry"
+        description="Start a case for a walk-in or phone request, even if the customer has no training history."
+        maxWidth="2xl"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+          <form onSubmit={handleSaveNewRenewalEntry} className="md:col-span-8 space-y-4">
+            {newEntryError && (
+              <div className="p-3 rounded-[8px] bg-[#fde9e8] border border-[#f4c7c5] text-[12px] text-[#9d3439] space-y-2">
+                <p className="font-semibold">{newEntryError}</p>
+                {duplicateCaseFound && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsNewEntryOpen(false);
+                      setSearchParams({ caseId: duplicateCaseFound.id });
+                      openEditModal(duplicateCaseFound);
+                    }}
+                    className="text-[12px] font-bold underline cursor-pointer"
+                  >
+                    Open existing case for {duplicateCaseFound.full_name} →
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Full name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Nandini Patil"
+                  value={newEntryForm.full_name}
+                  onChange={(e) => setNewEntryForm({ ...newEntryForm, full_name: e.target.value })}
+                  className="dd-input w-full px-3"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Mobile number *</label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="+91 90000 01425"
+                  value={newEntryForm.phone}
+                  onChange={(e) => setNewEntryForm({ ...newEntryForm, phone: e.target.value })}
+                  className="dd-input w-full px-3"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Source</label>
+                <select
+                  value={newEntryForm.source}
+                  onChange={(e) =>
+                    setNewEntryForm({
+                      ...newEntryForm,
+                      source: e.target.value as 'phone' | 'whatsapp' | 'other',
+                    })
+                  }
+                  className="dd-input w-full px-3"
+                >
+                  <option value="phone">Phone</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[12px] font-semibold text-[#14383b]">
+                    Current expiry date (if known)
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#48686b] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newEntryForm.expiry_unknown}
+                      onChange={(e) =>
+                        setNewEntryForm({
+                          ...newEntryForm,
+                          expiry_unknown: e.target.checked,
+                          licence_expiry_date: e.target.checked ? '' : newEntryForm.licence_expiry_date,
+                        })
+                      }
+                      className="accent-[#11656b]"
+                    />
+                    Unknown
+                  </label>
+                </div>
+                <input
+                  type="date"
+                  disabled={newEntryForm.expiry_unknown}
+                  value={newEntryForm.licence_expiry_date}
+                  onChange={(e) =>
+                    setNewEntryForm({
+                      ...newEntryForm,
+                      licence_expiry_date: e.target.value,
+                      expiry_unknown: false,
+                    })
+                  }
+                  className="dd-input w-full px-3 disabled:opacity-50"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Follow-up date</label>
+              <input
+                type="date"
+                value={newEntryForm.follow_up_date}
+                onChange={(e) => setNewEntryForm({ ...newEntryForm, follow_up_date: e.target.value })}
+                className="dd-input w-full px-3"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Notes</label>
+              <input
+                type="text"
+                placeholder="Customer requested help by phone."
+                value={newEntryForm.notes}
+                onChange={(e) => setNewEntryForm({ ...newEntryForm, notes: e.target.value })}
+                className="dd-input w-full px-3"
+              />
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-[10px] bg-[#11656b] hover:bg-[#0d5257] text-white text-[13px] font-semibold cursor-pointer"
+              >
+                Save renewal entry
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsNewEntryOpen(false)}
+                className="px-4 py-2.5 rounded-[10px] bg-white border border-[#d6e7e6] text-[#11656b] text-[13px] font-semibold hover:bg-[#effbfa] cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+
+          <div className="md:col-span-4 bg-[#d4f3f1] border border-[#bde7e4] rounded-[12px] p-4 space-y-2">
+            <h4 className="text-[15px] font-semibold text-[#14383b]">Before you save</h4>
+            <p className="text-[12px] text-[#48686b] leading-[1.45]">
+              Search by mobile number first. If a renewal is already open, use that case to avoid duplicates.
+            </p>
+          </div>
+        </div>
       </Modal>
     </div>
   );

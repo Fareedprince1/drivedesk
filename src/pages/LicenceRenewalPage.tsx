@@ -1,130 +1,263 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, CheckCircle2, AlertCircle, Check } from 'lucide-react';
 import { BrandLockup } from '../components/common/BrandLockup';
 import { Button } from '../components/common/Button';
 import { db } from '../lib/storage';
 import { LANDING_DATA } from '../data/landingData';
 
 /**
- * Dedicated public Licence Renewal Assistance page matching `GEM • Licence renewal / Desktop` (node 3:26).
+ * Public Licence Renewal Assistance page matching `GEM • Renewal enquiry filled / Desktop`
+ * and `GEM • Renewal enquiry received / Desktop` (nodes 28:36192 & 28:1396).
  */
 export const LicenceRenewalPage: React.FC = () => {
-  const navigate = useNavigate();
   const config = db.getLandingConfig();
   const phone = config?.phone || LANDING_DATA.schoolInfo.phone;
   const whatsappNumber = config?.whatsappNumber || LANDING_DATA.schoolInfo.whatsappNumber;
+  const serviceArea = config?.operatingDays || 'Ballari · Toranagallu · Vaddu · JSW Township';
+
+  const [fullName, setFullName] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [expiryUnknown, setExpiryUnknown] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
+  const [submitted, setSubmitted] = useState<{ name: string; phone: string; expiryLabel: string } | null>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!fullName.trim() || fullName.trim().length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+    const cleanPhone = mobile.replace(/[^0-9]/g, '');
+    if (cleanPhone.length < 10) {
+      setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    db.addEnquiry({
+      full_name: fullName.trim(),
+      phone: mobile.trim(),
+      service_type: 'licence_renewal',
+      course_interest: 'Licence Renewal Assistance',
+      package_id: null,
+      licence_expiry_date: !expiryUnknown && expiryDate ? expiryDate : null,
+      expiry_unknown: expiryUnknown || !expiryDate,
+      source: 'direct',
+      message: notes.trim() || undefined,
+    });
+
+    setSubmitted({
+      name: fullName.trim(),
+      phone: mobile.trim(),
+      expiryLabel: expiryUnknown || !expiryDate ? 'Expiry date unknown' : expiryDate,
+    });
+    setFullName('');
+    setMobile('');
+    setExpiryDate('');
+    setExpiryUnknown(false);
+    setNotes('');
+  };
 
   const waHref = `https://wa.me/${whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-    'Hi GEM, I need assistance with driving licence renewal. Please let me know what documents are required and when we can speak.'
+    `Hi GEM, I sent a licence renewal enquiry${submitted ? ` for ${submitted.name} (${submitted.phone})` : ''}. Please share the documents needed.`
   )}`;
 
   return (
     <div className="min-h-screen bg-[#effbfa] text-[#14383b] flex flex-col">
-      {/* Header */}
-      <header className="bg-[#d4f3f1] border-b border-[#bde7e4]">
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-[18px] flex items-center justify-between gap-5">
+      {/* Public Navigation (node 28:36193) */}
+      <header className="bg-[#d4f3f1] border-b border-[#bde7e4] sticky top-0 z-40">
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-[18px] flex items-center justify-between gap-4">
           <Link to="/">
             <BrandLockup />
           </Link>
-          <Link to="/">
-            <Button variant="outline">Back to homepage</Button>
-          </Link>
+          <nav className="flex items-center gap-5 sm:gap-6 text-[13px] sm:text-[14px]">
+            <Link to="/" className="font-semibold text-[#14383b] hover:text-[#11656b]">
+              Home
+            </Link>
+            <Link to="/videos" className="font-semibold text-[#14383b] hover:text-[#11656b]">
+              Videos
+            </Link>
+            <span className="font-bold text-[#11656b]">Licence Renewal</span>
+          </nav>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-10 lg:px-[120px] py-10 lg:py-14 flex flex-col gap-8">
-        <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
-          PUBLIC SERVICE / NO LOGIN NEEDED
-        </p>
-
-        <div className="flex flex-col lg:flex-row items-start justify-between gap-10 lg:gap-20">
-          {/* Left Copy */}
-          <div className="flex-1 flex flex-col gap-5">
-            <h1 className="text-[40px] sm:text-[56px] font-bold leading-[1.12] text-[#14383b]">
-              Licence renewal
-              <br />
-              assistance
-            </h1>
-            <p className="text-[20px] font-semibold text-[#11656b] leading-[1.45]">
-              Already drive? Start here.
-            </p>
-            <p className="text-[16px] text-[#48686b] leading-[1.45] max-w-xl">
-              Speak to GEM about your renewal question. You don’t need to enrol in a driving course or use Staff Login.
-            </p>
-            <p className="text-[14px] font-medium text-[#48686b]">
-              Serving Ballari, Toranagallu, Vaddu and JSW Township.
-            </p>
-          </div>
-
-          {/* Right Conversation Card */}
-          <div className="w-full lg:w-[480px] shrink-0 bg-white border border-[#d6e7e6] rounded-[16px] p-6 flex flex-col gap-5">
-            <h2 className="text-[24px] font-semibold text-[#14383b] leading-[1.35]">
-              Let’s start with a conversation.
-            </h2>
-            <p className="text-[14px] text-[#48686b]">When you message GEM, tell us:</p>
-
-            <ul className="flex flex-col gap-3">
-              {[
-                'Your name and area',
-                'Your licence renewal question',
-                'A convenient time for a call',
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-3 text-[15px] font-medium text-[#14383b]">
-                  <span className="font-bold text-[#11656b]">•</span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="flex flex-col gap-3 pt-1">
-              <a href={waHref} target="_blank" rel="noopener noreferrer">
-                <Button variant="primary" fullWidth>
-                  Request renewal assistance
-                </Button>
-              </a>
-              <a href={`tel:${phone.replace(/\s+/g, '')}`}>
-                <Button variant="outline" fullWidth>
-                  Call {phone}
-                </Button>
-              </a>
-              <Button
-                variant="subtle"
-                fullWidth
-                onClick={() => navigate('/contact?service=renewal')}
-              >
-                Or submit renewal details online
-              </Button>
-            </div>
-
-            <p className="text-[12px] text-[#48686b] leading-[1.45]">
-              The request button opens WhatsApp. Review your message before sending. No information is submitted here.
-            </p>
-          </div>
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-10 lg:px-[120px] py-10 lg:py-12 flex flex-col gap-7">
+        <div className="flex flex-col gap-2 max-w-2xl">
+          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+            PUBLIC SERVICE  /  NO LOGIN NEEDED
+          </p>
+          <h1 className="text-[34px] sm:text-[50px] font-bold leading-[1.15] text-[#14383b]">
+            Licence renewal assistance
+          </h1>
+          <p className="text-[16px] text-[#48686b] leading-[1.45]">
+            Send a short request to GEM. You don’t need to enrol in driving lessons.
+          </p>
         </div>
 
-        {/* Guidance Note Banner */}
-        <div className="bg-[#d4f3f1] border border-[#bde7e4] rounded-[12px] p-6 flex flex-col gap-2.5">
-          <h3 className="text-[18px] font-semibold text-[#14383b]">What happens next?</h3>
-          <p className="text-[14px] text-[#48686b] leading-[1.45]">
-            The GEM team will discuss your requirements, documents and next steps. Confirm any applicable service fees directly before proceeding.
-          </p>
+        <div className="flex flex-col lg:flex-row items-start gap-8">
+          {/* Left Form / Received Card */}
+          <div className="flex-1 w-full bg-white border border-[#d6e7e6] rounded-[14px] p-6 sm:p-7">
+            {submitted ? (
+              <div className="flex flex-col gap-4 items-start">
+                <div className="w-12 h-12 rounded-full bg-[#d4f3f1] text-[#11656b] flex items-center justify-center">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <h2 className="text-[22px] font-semibold text-[#14383b]">
+                  Renewal enquiry received
+                </h2>
+                <p className="text-[14px] text-[#48686b] leading-[1.45]">
+                  Thank you, <strong className="text-[#14383b]">{submitted.name}</strong> ({submitted.phone} ·{' '}
+                  {submitted.expiryLabel}). Our team will call you about required documents and next steps.
+                </p>
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <a href={waHref} target="_blank" rel="noopener noreferrer">
+                    <Button variant="primary">Message on WhatsApp</Button>
+                  </a>
+                  <Button variant="outline" onClick={() => setSubmitted(null)}>
+                    Send another request
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+                <h2 className="text-[22px] font-semibold text-[#14383b]">Your details</h2>
+
+                {error && (
+                  <div className="p-3 rounded-[8px] bg-[#fde9e8] border border-[#f4c7c5] text-[12px] text-[#9d3439] flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="renewal-name" className="text-[12px] font-semibold text-[#14383b]">
+                      Full name
+                    </label>
+                    <input
+                      id="renewal-name"
+                      type="text"
+                      placeholder="Kavitha Shetty"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="dd-input px-3 w-full"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="renewal-phone" className="text-[12px] font-semibold text-[#14383b]">
+                      Mobile number
+                    </label>
+                    <input
+                      id="renewal-phone"
+                      type="tel"
+                      placeholder="+91 90000 01424"
+                      value={mobile}
+                      onChange={(e) => setMobile(e.target.value)}
+                      className="dd-input px-3 w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="renewal-expiry" className="text-[12px] font-semibold text-[#14383b]">
+                    Current licence expiry date (if known)
+                  </label>
+                  <input
+                    id="renewal-expiry"
+                    type="date"
+                    disabled={expiryUnknown}
+                    value={expiryDate}
+                    onChange={(e) => {
+                      setExpiryDate(e.target.value);
+                      if (e.target.value) setExpiryUnknown(false);
+                    }}
+                    className="dd-input px-3 w-full disabled:opacity-50"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !expiryUnknown;
+                    setExpiryUnknown(next);
+                    if (next) setExpiryDate('');
+                  }}
+                  className={`flex items-center gap-2.5 p-2.5 rounded-[8px] border text-left transition cursor-pointer ${
+                    expiryUnknown
+                      ? 'bg-[#9adfda] border-[#7fd2cc] text-[#14383b]'
+                      : 'bg-[#effbfa] border-[#d6e7e6] text-[#14383b]'
+                  }`}
+                >
+                  <span
+                    className={`w-[22px] h-[22px] rounded-[5px] flex items-center justify-center border shrink-0 ${
+                      expiryUnknown
+                        ? 'bg-[#11656b] border-[#11656b] text-white'
+                        : 'bg-white border-[#d6e7e6]'
+                    }`}
+                  >
+                    {expiryUnknown && <Check className="w-3.5 h-3.5" />}
+                  </span>
+                  <span className="text-[14px] font-medium">I don’t know my expiry date</span>
+                </button>
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="renewal-notes" className="text-[12px] font-semibold text-[#14383b]">
+                    Notes (optional)
+                  </label>
+                  <input
+                    id="renewal-notes"
+                    type="text"
+                    placeholder="Please call about the documents I’ll need."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="dd-input px-3 w-full"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button type="submit" variant="primary">
+                    Send renewal enquiry
+                  </Button>
+                  <a href={`tel:${phone.replace(/\s+/g, '')}`}>
+                    <Button variant="outline">Call {phone}</Button>
+                  </a>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Right Info Panel (node 28:36217) */}
+          <aside className="w-full lg:w-[344px] shrink-0 bg-[#d4f3f1] border border-[#bde7e4] rounded-[12px] p-6 flex flex-col gap-3">
+            <h2 className="text-[19px] font-semibold text-[#14383b]">What happens next?</h2>
+            <p className="text-[14px] text-[#48686b] leading-[1.45]">
+              The GEM team will call about documents and next steps. This form is only an enquiry; it does not renew your licence.
+            </p>
+            <p className="text-[13px] font-semibold text-[#11656b]">
+              No training package or student login is required.
+            </p>
+          </aside>
         </div>
       </main>
 
       {/* Footer */}
       <footer className="bg-[#d4f3f1] border-t border-[#bde7e4]">
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-10 flex flex-col gap-2.5">
-          <p className="text-[13px] font-bold text-[#11656b]">GEM DRIVING SCHOOL</p>
-          <p className="text-[12px] text-[#48686b]">Ballari · Toranagallu · Vaddu · JSW Township</p>
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#48686b] hover:text-[#11656b] self-start"
-          >
-            <span>Staff Login</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </Link>
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <BrandLockup compact />
+          <div className="flex items-center gap-5">
+            <p className="text-[13px] text-[#48686b]">{serviceArea}</p>
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-[#48686b] hover:text-[#11656b]"
+            >
+              <span>Staff Login</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

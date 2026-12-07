@@ -34,12 +34,12 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
   const allItems = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/enquiries', label: 'Enquiries', icon: MessageSquare },
+    { to: '/renewals', label: 'Renewals', icon: RefreshCw },
     { to: '/candidates', label: 'Candidates', icon: Users },
     { to: '/appointments', label: 'Appointments', icon: CalendarDays },
     { to: '/instructors', label: 'Instructors', icon: GraduationCap },
     { to: '/vehicles', label: 'Vehicles', icon: Car },
     { to: '/driving-tests', label: 'Driving Tests', icon: FileCheck2 },
-    { to: '/renewals', label: 'Licence Renewals', icon: RefreshCw },
     ...(isAdmin
       ? [
           { to: '/payments', label: 'Payments', icon: CreditCard },

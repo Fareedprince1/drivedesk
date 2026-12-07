@@ -27,6 +27,7 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
   const navLinks = [
     ...(config?.sections?.courses !== false ? [{ label: 'Courses', href: '#courses' }] : []),
     ...(config?.sections?.offers !== false && hasPublishedOffers ? [{ label: 'Offers', href: '#offers' }] : []),
+    ...(config?.sections?.videoGallery !== false ? [{ label: 'Videos', href: '/videos', isRoute: true }] : []),
     ...(config?.sections?.renewal !== false ? [{ label: 'Licence Renewal', href: '/licence-renewal', isRoute: true }] : []),
     ...(config?.sections?.faq !== false ? [{ label: 'FAQ', href: '#faq' }] : []),
     ...(config?.sections?.contact !== false ? [{ label: 'Contact', href: '#contact' }] : []),

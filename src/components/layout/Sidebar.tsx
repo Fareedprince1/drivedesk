@@ -46,17 +46,17 @@ export const Sidebar: React.FC = () => {
       icon: MessageSquare,
       badge: newEnquiryCount > 0 ? newEnquiryCount : undefined,
     },
+    {
+      to: '/renewals',
+      label: 'Renewals',
+      icon: RefreshCw,
+      badge: dueRenewalCount > 0 ? dueRenewalCount : undefined,
+    },
     { to: '/candidates', label: 'Candidates', icon: Users },
     { to: '/appointments', label: 'Appointments', icon: CalendarDays },
     { to: '/instructors', label: 'Instructors', icon: GraduationCap },
     { to: '/vehicles', label: 'Vehicles', icon: Car },
     { to: '/driving-tests', label: 'Driving Tests', icon: FileCheck2 },
-    {
-      to: '/renewals',
-      label: 'Renewals',
-      icon: RefreshCw,
-      badge: isAdmin && dueRenewalCount > 0 ? dueRenewalCount : undefined,
-    },
   ];
 
   const adminItems = isAdmin

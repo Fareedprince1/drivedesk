@@ -17,6 +17,8 @@ import { ExpensesPage } from './pages/expenses/ExpensesPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { LandingPage } from './pages/LandingPage';
 import { LicenceRenewalPage } from './pages/LicenceRenewalPage';
+import { VideoGalleryPage } from './pages/VideoGalleryPage';
+import { VideoPlayerPage } from './pages/VideoPlayerPage';
 import { EnquiriesPage } from './pages/enquiries/EnquiriesPage';
 import { RenewalsPage } from './pages/renewals/RenewalsPage';
 import { db } from './lib/storage';
@@ -117,6 +119,8 @@ export const App: React.FC = () => {
           <Route path="/landing" element={<LandingPage />} />
           <Route path="/courses" element={<LandingPage />} />
           <Route path="/contact" element={<LandingPage />} />
+          <Route path="/videos" element={<VideoGalleryPage />} />
+          <Route path="/videos/:videoId" element={<VideoPlayerPage />} />
           <Route path="/licence-renewal" element={<LicenceRenewalPage />} />
           <Route path="/login" element={<PublicLoginRoute />} />
 
