@@ -915,6 +915,11 @@ const DB_ALLOWED_COLUMNS: Record<string, string[]> = {
     'reminder_days_before', 'last_completed_at', 'history', 'source',
     'campaign', 'created_at', 'updated_at'
   ],
+  school_videos: [
+    'id', 'admin_id', 'sort_order', 'title', 'duration', 'orientation',
+    'status', 'featured_on_homepage', 'video_url', 'poster_url',
+    'description', 'created_at', 'updated_at'
+  ],
 };
 
 function sanitizePayload(
@@ -1418,6 +1423,40 @@ class DriveDeskStorage {
   }
 
   // --- VIDEO GALLERY CMS ---
+  private mapVideoToCloudRow(v: SchoolVideoItem): Record<string, any> {
+    return {
+      id: v.id,
+      sort_order: v.order,
+      title: v.title,
+      duration: v.duration,
+      orientation: v.orientation || 'portrait',
+      status: v.status,
+      featured_on_homepage: Boolean(v.featuredOnHomepage),
+      video_url: v.videoUrl || null,
+      poster_url: v.posterUrl || null,
+      description: v.description || null,
+      created_at: v.created_at || new Date().toISOString(),
+      updated_at: v.updated_at || new Date().toISOString(),
+    };
+  }
+
+  private mapCloudRowToVideo(row: any): SchoolVideoItem {
+    return {
+      id: row.id,
+      order: Number(row.sort_order ?? row.order ?? 1),
+      title: row.title || 'School video',
+      duration: row.duration || '0:30',
+      orientation: row.orientation === 'landscape' ? 'landscape' : 'portrait',
+      status: row.status === 'draft' ? 'draft' : 'published',
+      featuredOnHomepage: Boolean(row.featured_on_homepage ?? row.featuredOnHomepage),
+      videoUrl: row.video_url || row.videoUrl || undefined,
+      posterUrl: row.poster_url || row.posterUrl || undefined,
+      description: row.description || undefined,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+    };
+  }
+
   getVideos(onlyPublished = false): SchoolVideoItem[] {
     const stored = this.get<SchoolVideoItem[] | null>(STORAGE_KEYS.VIDEOS, null);
     let list: SchoolVideoItem[];
@@ -1455,11 +1494,14 @@ class DriveDeskStorage {
   }
 
   saveVideos(videos: SchoolVideoItem[], role: UserRole = 'admin'): SchoolVideoItem[] {
+    const now = new Date().toISOString();
     const normalized = videos
       .map((v, idx) => ({
         ...v,
         order: idx + 1,
         orientation: v.orientation || 'portrait',
+        created_at: v.created_at || now,
+        updated_at: now,
       }))
       .sort((a, b) => a.order - b.order);
     this.set(STORAGE_KEYS.VIDEOS, normalized);
@@ -1472,11 +1514,69 @@ class DriveDeskStorage {
       normalized,
       role
     );
+
+    if (supabase) {
+      normalized.forEach((v) => {
+        this.syncToCloud('school_videos', 'upsert', this.mapVideoToCloudRow(v), v.id);
+      });
+    }
+
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('storage'));
       window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
     }
     return normalized;
+  }
+
+  deleteVideoItem(id: string, role: UserRole = 'admin'): SchoolVideoItem[] {
+    const remaining = this.getVideos(false).filter((v) => v.id !== id);
+    const saved = this.saveVideos(remaining, role);
+    if (supabase) {
+      this.syncToCloud('school_videos', 'delete', undefined, id);
+    }
+    return saved;
+  }
+
+  async uploadVideoMedia(
+    file: File | Blob,
+    folder: 'clips' | 'posters',
+    fileNameHint?: string
+  ): Promise<{ publicUrl?: string; error?: string }> {
+    if (!supabase) {
+      return { error: 'Cloud storage is unavailable offline.' };
+    }
+    try {
+      const rawName = fileNameHint || (file instanceof File ? file.name : `${folder}.jpg`);
+      const safeBase = rawName.replace(/[^a-zA-Z0-9._-]/g, '-').toLowerCase();
+      const tenantPrefix = this.activeSchoolAdminId || this.activeUserId || 'school';
+      const storagePath = `${tenantPrefix}/${folder}/${Date.now()}-${safeBase}`;
+      const contentType =
+        (file instanceof File && file.type) ||
+        (folder === 'posters' ? 'image/jpeg' : 'video/mp4');
+
+      const { error: uploadError } = await supabase.storage
+        .from('school-videos')
+        .upload(storagePath, file, {
+          cacheControl: '3600',
+          upsert: true,
+          contentType,
+        });
+
+      if (uploadError) {
+        if (/bucket/i.test(uploadError.message)) {
+          return {
+            error:
+              'Supabase Storage bucket "school-videos" was not found. Please run supabase/migration_school_videos_storage.sql in your Supabase SQL Editor first.',
+          };
+        }
+        return { error: uploadError.message };
+      }
+
+      const { data } = supabase.storage.from('school-videos').getPublicUrl(storagePath);
+      return { publicUrl: data.publicUrl };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : 'Failed to upload media file.' };
+    }
   }
 
   // --- OFFERS CMS & BUSINESS LOGIC ---
@@ -1719,7 +1819,7 @@ class DriveDeskStorage {
   public async syncPublicCatalogFromCloud(): Promise<void> {
     if (!supabase) return;
     try {
-      const [pkgRes, offerRes] = await Promise.all([
+      const [pkgRes, offerRes, videoRes] = await Promise.all([
         supabase
           .from('packages')
           .select('*')
@@ -1727,6 +1827,11 @@ class DriveDeskStorage {
           .then((r) => r?.data || [], () => []),
         supabase
           .from('offers')
+          .select('*')
+          .eq('status', 'published')
+          .then((r) => r?.data || [], () => []),
+        supabase
+          .from('school_videos')
           .select('*')
           .eq('status', 'published')
           .then((r) => r?.data || [], () => []),
@@ -1793,6 +1898,16 @@ class DriveDeskStorage {
           localOffers
         );
         this.set(STORAGE_KEYS.OFFERS, mergedOffers);
+        changed = true;
+      }
+
+      if (Array.isArray(videoRes) && videoRes.length > 0) {
+        const mappedCloudVideos = (videoRes as any[]).map((row) => this.mapCloudRowToVideo(row));
+        const mergedVideos = this.mergeByTimestamp<SchoolVideoItem>(
+          mappedCloudVideos,
+          this.getVideos(false)
+        ).sort((a, b) => a.order - b.order);
+        this.set(STORAGE_KEYS.VIDEOS, mergedVideos);
         changed = true;
       }
 
@@ -1906,7 +2021,7 @@ class DriveDeskStorage {
         }
       };
 
-      const [cands, enrs, pays, apps, vehs, insts, exps, pkgs, sett, notes, rto, enqs, cloudOffers, cloudRenewals] =
+      const [cands, enrs, pays, apps, vehs, insts, exps, pkgs, sett, notes, rto, enqs, cloudOffers, cloudRenewals, cloudVideos] =
         await Promise.all([
           queryTable('candidates', true),
           queryTable('enrollments'),
@@ -1922,6 +2037,7 @@ class DriveDeskStorage {
           queryTable('enquiries'),
           queryTable('offers'),
           queryTable('renewal_cases'),
+          queryTable('school_videos'),
         ]);
 
       // Manage Packages synchronization and initial seed
@@ -1954,6 +2070,16 @@ class DriveDeskStorage {
       const localOffers = this.getOffers(false);
       const mergedOffers = this.mergeByTimestamp<LandingOfferConfig>(cloudOffers || [], localOffers);
       this.set(STORAGE_KEYS.OFFERS, mergedOffers);
+
+      // Sync School Videos
+      if (Array.isArray(cloudVideos) && cloudVideos.length > 0) {
+        const mappedCloudVideos = (cloudVideos as any[]).map((row) => this.mapCloudRowToVideo(row));
+        const mergedVideos = this.mergeByTimestamp<SchoolVideoItem>(
+          mappedCloudVideos,
+          this.getVideos(false)
+        ).sort((a, b) => a.order - b.order);
+        this.set(STORAGE_KEYS.VIDEOS, mergedVideos);
+      }
 
       // Seed Settings if empty in cloud
       if (!sett) {

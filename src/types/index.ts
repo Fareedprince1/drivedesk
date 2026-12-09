@@ -401,6 +401,8 @@ export interface SchoolVideoItem {
   videoUrl?: string;
   posterUrl?: string;
   description?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 // --- LANDING PAGE & CMS CONFIGURATION ---

@@ -23,6 +23,7 @@ import {
   Video,
   ArrowUp,
   ArrowDown,
+  Upload,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import type { Package, SchoolSettings, ActivityLogItem, LandingPageConfig, LandingOfferConfig, SchoolVideoItem } from '../../types';
@@ -77,6 +78,9 @@ export const SettingsPage: React.FC = () => {
     description: '',
   });
   const [videoError, setVideoError] = useState('');
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [isUploadingPoster, setIsUploadingPoster] = useState(false);
+  const [uploadStatusMsg, setUploadStatusMsg] = useState('');
 
   // Package Modal State
   const [isPkgModalOpen, setIsPkgModalOpen] = useState(false);
@@ -103,6 +107,7 @@ export const SettingsPage: React.FC = () => {
       setActivityLogs(db.getActivityLogs());
       setLandingConfig(db.getLandingConfig());
       setOffers(db.getOffers());
+      setVideos(db.getVideos(false));
     };
     window.addEventListener('storage', handleSync);
     window.addEventListener('drivedesk_sync_complete', handleSync);
@@ -1748,6 +1753,7 @@ export const SettingsPage: React.FC = () => {
                 onClick={() => {
                   setEditingVideo(null);
                   setVideoError('');
+                  setUploadStatusMsg('');
                   setVideoForm({
                     title: `School video ${String(videos.length + 1).padStart(2, '0')}`,
                     duration: '0:55',
@@ -1928,6 +1934,7 @@ export const SettingsPage: React.FC = () => {
                         onClick={() => {
                           setEditingVideo(video);
                           setVideoError('');
+                          setUploadStatusMsg('');
                           setVideoForm({
                             title: video.title,
                             duration: video.duration,
@@ -2042,11 +2049,137 @@ export const SettingsPage: React.FC = () => {
 
               <div>
                 <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
-                  Video File / MP4 URL (optional)
+                  Upload Video File (Phone / Computer — no URL needed)
+                </label>
+                <div className="p-3.5 rounded-[10px] border border-dashed border-[#7fd2cc] bg-[#effbfa] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] bg-[#11656b] hover:bg-[#0d5257] text-white text-[12px] font-semibold cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{isUploadingVideo ? 'Uploading video...' : 'Choose MP4 / MOV / WebM'}</span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/quicktime,video/webm,video/x-m4v,video/*"
+                        disabled={isUploadingVideo}
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          setVideoError('');
+                          setUploadStatusMsg('Inspecting video & uploading...');
+                          setIsUploadingVideo(true);
+
+                          try {
+                            // Auto-detect duration, portrait/landscape, and capture poster thumbnail locally
+                            const objectUrl = URL.createObjectURL(file);
+                            let detectedDuration = videoForm.duration;
+                            let detectedOrientation: 'portrait' | 'landscape' = videoForm.orientation;
+                            let posterBlob: Blob | null = null;
+
+                            try {
+                              const meta = await new Promise<{
+                                duration: number;
+                                width: number;
+                                height: number;
+                                thumb: Blob | null;
+                              }>((resolve) => {
+                                const probe = document.createElement('video');
+                                probe.preload = 'metadata';
+                                probe.muted = true;
+                                probe.playsInline = true;
+                                probe.src = objectUrl;
+                                const finish = (thumb: Blob | null) =>
+                                  resolve({
+                                    duration: probe.duration || 0,
+                                    width: probe.videoWidth || 0,
+                                    height: probe.videoHeight || 0,
+                                    thumb,
+                                  });
+                                probe.onloadeddata = () => {
+                                  const seekTarget = probe.duration && probe.duration > 1 ? 0.8 : 0.1;
+                                  probe.currentTime = seekTarget;
+                                };
+                                probe.onseeked = () => {
+                                  try {
+                                    const canvas = document.createElement('canvas');
+                                    canvas.width = probe.videoWidth || 480;
+                                    canvas.height = probe.videoHeight || 850;
+                                    const ctx = canvas.getContext('2d');
+                                    if (ctx) {
+                                      ctx.drawImage(probe, 0, 0, canvas.width, canvas.height);
+                                      canvas.toBlob((blob) => finish(blob), 'image/jpeg', 0.82);
+                                      return;
+                                    }
+                                  } catch {
+                                    // ignore canvas failures cleanly
+                                  }
+                                  finish(null);
+                                };
+                                probe.onerror = () => finish(null);
+                              });
+
+                              if (meta.duration > 0 && Number.isFinite(meta.duration)) {
+                                const secs = Math.max(1, Math.round(meta.duration));
+                                detectedDuration = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+                              }
+                              if (meta.width > 0 && meta.height > 0) {
+                                detectedOrientation = meta.width > meta.height ? 'landscape' : 'portrait';
+                              }
+                              posterBlob = meta.thumb;
+                            } finally {
+                              URL.revokeObjectURL(objectUrl);
+                            }
+
+                            const vidUpload = await db.uploadVideoMedia(file, 'clips');
+                            if (vidUpload.error || !vidUpload.publicUrl) {
+                              setVideoError(vidUpload.error || 'Could not upload video.');
+                              setUploadStatusMsg('');
+                              return;
+                            }
+
+                            let uploadedPosterUrl = videoForm.posterUrl;
+                            if (posterBlob) {
+                              const posterName = file.name.replace(/\.[^.]+$/, '') + '-poster.jpg';
+                              const posterUpload = await db.uploadVideoMedia(posterBlob, 'posters', posterName);
+                              if (posterUpload.publicUrl) {
+                                uploadedPosterUrl = posterUpload.publicUrl;
+                              }
+                            }
+
+                            setVideoForm((prev) => ({
+                              ...prev,
+                              videoUrl: vidUpload.publicUrl || prev.videoUrl,
+                              posterUrl: uploadedPosterUrl,
+                              duration: detectedDuration,
+                              orientation: detectedOrientation,
+                            }));
+                            setUploadStatusMsg('Video uploaded! Duration & thumbnail filled automatically.');
+                          } finally {
+                            setIsUploadingVideo(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    <span className="text-[11px] text-[#48686b]">
+                      Auto-detects duration, 9:16/16:9 &amp; thumbnail
+                    </span>
+                  </div>
+                  {uploadStatusMsg && (
+                    <p className="text-[11px] font-semibold text-[#11656b]">{uploadStatusMsg}</p>
+                  )}
+                  {videoError && (
+                    <p className="text-[11px] font-semibold text-[#9d3439]">{videoError}</p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+                  Video File / MP4 / YouTube URL (auto-filled on upload)
                 </label>
                 <input
-                  type="url"
-                  placeholder="https://.../lesson-clip.mp4"
+                  type="text"
+                  placeholder="https://... or /videos/lesson-clip.mp4"
                   value={videoForm.videoUrl}
                   onChange={(e) => setVideoForm({ ...videoForm, videoUrl: e.target.value })}
                   className="dd-input w-full px-3"
@@ -2054,12 +2187,40 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
-                  Custom Poster Image URL (optional)
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-[12px] font-semibold text-[#14383b]">
+                    Custom Poster Image URL (optional)
+                  </label>
+                  <label className="text-[11px] font-semibold text-[#11656b] hover:underline cursor-pointer">
+                    <span>{isUploadingPoster ? 'Uploading...' : 'Upload Poster Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/*"
+                      disabled={isUploadingPoster}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const imgFile = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!imgFile) return;
+                        setVideoError('');
+                        setIsUploadingPoster(true);
+                        try {
+                          const res = await db.uploadVideoMedia(imgFile, 'posters');
+                          if (res.error || !res.publicUrl) {
+                            setVideoError(res.error || 'Could not upload poster image.');
+                          } else {
+                            setVideoForm((prev) => ({ ...prev, posterUrl: res.publicUrl || '' }));
+                          }
+                        } finally {
+                          setIsUploadingPoster(false);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
                 <input
-                  type="url"
-                  placeholder="https://.../poster.jpg"
+                  type="text"
+                  placeholder="https://... or /videos/poster.jpg"
                   value={videoForm.posterUrl}
                   onChange={(e) => setVideoForm({ ...videoForm, posterUrl: e.target.value })}
                   className="dd-input w-full px-3"
@@ -2092,8 +2253,7 @@ export const SettingsPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       if (window.confirm(`Remove "${editingVideo.title}" from Video Gallery?`)) {
-                        const next = videos.filter((v) => v.id !== editingVideo.id);
-                        setVideos(db.saveVideos(next, role));
+                        setVideos(db.deleteVideoItem(editingVideo.id, role));
                         setIsVideoModalOpen(false);
                       }
                     }}
