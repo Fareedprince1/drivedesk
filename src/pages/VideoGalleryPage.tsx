@@ -79,6 +79,14 @@ export const VideoGalleryPage: React.FC = () => {
                     {video.duration}
                   </span>
                 </div>
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <span className="text-[17px] font-semibold text-[#14383b] leading-[1.3] truncate">
+                    {video.title}
+                  </span>
+                  <span className="text-[13px] font-semibold text-[#11656b] shrink-0">
+                    {video.duration}
+                  </span>
+                </div>
                 <div className="flex items-center justify-between gap-2 text-[12px] text-[#48686b] leading-[1.35]">
                   <span>
                     {video.orientation === 'landscape' ? 'Landscape (16:9)' : 'Portrait (9:16)'} ·{' '}
