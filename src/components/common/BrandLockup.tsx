@@ -20,7 +20,7 @@ export const BrandLockup: React.FC<BrandLockupProps> = ({
       className={`inline-flex items-center gap-[10px] select-none ${onClick ? 'cursor-pointer' : ''} ${className}`}
     >
       <div
-        className={`relative shrink-0 overflow-hidden rounded-lg bg-white border border-[#d6e7e6] ${
+        className={`relative shrink-0 overflow-hidden rounded-lg bg-white border border-[#d5e1f0] ${
           compact ? 'h-[36px] w-[38px]' : 'h-[42px] w-[44px]'
         }`}
       >
@@ -32,13 +32,13 @@ export const BrandLockup: React.FC<BrandLockupProps> = ({
       </div>
       <div className="flex flex-col items-start whitespace-nowrap">
         <span
-          className={`font-bold leading-[1.05] text-[#11656b] dark:text-teal-300 ${
+          className={`font-bold leading-[1.05] text-[#042d65] dark:text-teal-300 ${
             compact ? 'text-[19px]' : 'text-[22px]'
           }`}
         >
           GEM
         </span>
-        <span className="font-bold leading-[1.4] text-[9px] text-[#14383b] dark:text-slate-300 tracking-[1.1px] uppercase">
+        <span className="font-bold leading-[1.4] text-[9px] text-[#071e40] dark:text-slate-300 tracking-[1.1px] uppercase">
           DRIVING SCHOOL
         </span>
       </div>

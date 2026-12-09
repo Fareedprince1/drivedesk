@@ -84,15 +84,15 @@ export const Sidebar: React.FC = () => {
         className={({ isActive }) =>
           `flex items-center gap-[10px] h-[38px] px-[10px] rounded-[8px] text-[13px] transition-colors ${
             isActive
-              ? 'bg-[#9adfda] text-[#14383b] font-semibold dark:bg-teal-900/70 dark:text-white'
-              : 'text-[#14383b] font-medium hover:bg-[#c3ece9] dark:text-slate-300 dark:hover:bg-slate-800/70'
+              ? 'bg-[#b7cef2] text-[#071e40] font-semibold dark:bg-teal-900/70 dark:text-white'
+              : 'text-[#071e40] font-medium hover:bg-[#d0e1f8] dark:text-slate-300 dark:hover:bg-slate-800/70'
           }`
         }
       >
-        <Icon className="w-[17px] h-[17px] shrink-0 text-[#11656b] dark:text-teal-300" />
+        <Icon className="w-[17px] h-[17px] shrink-0 text-[#042d65] dark:text-teal-300" />
         <span className="truncate">{item.label}</span>
         {item.badge !== undefined && (
-          <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-[#11656b] text-white">
+          <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-[#042d65] text-white">
             {item.badge}
           </span>
         )}
@@ -101,14 +101,14 @@ export const Sidebar: React.FC = () => {
   };
 
   return (
-    <aside className="hidden lg:flex flex-col w-[236px] bg-[#d4f3f1] dark:bg-slate-900 border-r border-[#bde7e4] dark:border-slate-800 shrink-0 h-screen sticky top-0 z-30 select-none px-4 pt-6 pb-4 gap-4">
+    <aside className="hidden lg:flex flex-col w-[236px] bg-[#dde9f8] dark:bg-slate-900 border-r border-[#c6daf6] dark:border-slate-800 shrink-0 h-screen sticky top-0 z-30 select-none px-4 pt-6 pb-4 gap-4">
       {/* DriveDesk Brand Header (node 13:463) */}
       <div className="px-2 flex flex-col gap-1.5">
         <BrandLockup compact />
-        <p className="text-[23px] font-bold leading-[1.32] text-[#14383b] dark:text-white mt-1">
+        <p className="text-[23px] font-bold leading-[1.32] text-[#071e40] dark:text-white mt-1">
           DriveDesk
         </p>
-        <p className="text-[11px] font-bold leading-[1.32] text-[#11656b] dark:text-teal-300 uppercase tracking-wide">
+        <p className="text-[11px] font-bold leading-[1.32] text-[#042d65] dark:text-teal-300 uppercase tracking-wide">
           PRIVATE WORKSPACE
         </p>
       </div>
@@ -116,7 +116,7 @@ export const Sidebar: React.FC = () => {
       {/* Role Navigation */}
       <nav className="flex-1 overflow-y-auto flex flex-col gap-[3px] pr-0.5">
         <div className="px-2 py-1.5">
-          <span className="text-[11px] font-bold text-[#11656b] dark:text-teal-300 uppercase tracking-wider">
+          <span className="text-[11px] font-bold text-[#042d65] dark:text-teal-300 uppercase tracking-wider">
             WORKSPACE
           </span>
         </div>
@@ -125,7 +125,7 @@ export const Sidebar: React.FC = () => {
         {adminItems.length > 0 && (
           <>
             <div className="px-2 py-1.5 mt-2">
-              <span className="text-[11px] font-bold text-[#11656b] dark:text-teal-300 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[#042d65] dark:text-teal-300 uppercase tracking-wider">
                 ADMIN ONLY
               </span>
             </div>
@@ -133,17 +133,17 @@ export const Sidebar: React.FC = () => {
           </>
         )}
 
-        <div className="mt-2 pt-2 border-t border-[#bde7e4] dark:border-slate-800">
+        <div className="mt-2 pt-2 border-t border-[#c6daf6] dark:border-slate-800">
           {renderNavItem({ to: '/landing', label: 'Public Website', icon: Globe })}
         </div>
       </nav>
 
       {/* Signed-in Profile Card (node 13:524) */}
-      <div className="bg-white dark:bg-slate-800 border border-[#d6e7e6] dark:border-slate-700 rounded-[12px] p-3 flex flex-col gap-0.5">
-        <p className="text-[13px] font-semibold text-[#14383b] dark:text-white truncate">
+      <div className="bg-white dark:bg-slate-800 border border-[#d5e1f0] dark:border-slate-700 rounded-[12px] p-3 flex flex-col gap-0.5">
+        <p className="text-[13px] font-semibold text-[#071e40] dark:text-white truncate">
           {user?.name || user?.email?.split('@')[0] || 'Kavya Rao'}
         </p>
-        <p className="text-[11px] text-[#48686b] dark:text-slate-400 truncate">
+        <p className="text-[11px] text-[#435878] dark:text-slate-400 truncate">
           {role === 'admin' ? 'Admin access' : 'Staff access'} · Ballari
         </p>
       </div>

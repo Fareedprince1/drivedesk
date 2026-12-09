@@ -33,14 +33,14 @@ export const TrafficRulesPreview: React.FC = () => {
         );
       case 'speed50':
         return (
-          <div className="w-14 h-14 rounded-full border-4 border-[#9d3439] bg-white flex items-center justify-center text-[#14383b] font-bold text-base">
+          <div className="w-14 h-14 rounded-full border-4 border-[#9d3439] bg-white flex items-center justify-center text-[#071e40] font-bold text-base">
             50
           </div>
         );
       case 'noUturn':
         return (
           <div className="w-14 h-14 rounded-full border-4 border-[#9d3439] bg-white relative flex items-center justify-center">
-            <div className="w-6 h-6 border-t-4 border-l-4 border-[#14383b] rounded-tl-full rotate-45" />
+            <div className="w-6 h-6 border-t-4 border-l-4 border-[#071e40] rounded-tl-full rotate-45" />
             <div className="absolute w-10 h-1 bg-[#9d3439] rotate-45" />
           </div>
         );
@@ -48,19 +48,19 @@ export const TrafficRulesPreview: React.FC = () => {
         return (
           <div className="w-14 h-14 flex items-center justify-center">
             <div className="w-0 h-0 border-l-[26px] border-l-transparent border-r-[26px] border-r-transparent border-b-[44px] border-b-amber-500 relative flex items-center justify-center">
-              <span className="absolute top-3.5 text-[8px] font-bold text-[#14383b]">CROSS</span>
+              <span className="absolute top-3.5 text-[8px] font-bold text-[#071e40]">CROSS</span>
             </div>
           </div>
         );
       case 'parking':
         return (
-          <div className="w-14 h-14 rounded-xl bg-[#11656b] flex items-center justify-center text-white font-bold text-xl">
+          <div className="w-14 h-14 rounded-xl bg-[#042d65] flex items-center justify-center text-white font-bold text-xl">
             P
           </div>
         );
       default:
         return (
-          <div className="w-14 h-14 rounded-full bg-[#d4f3f1] flex items-center justify-center text-[#11656b] font-bold">
+          <div className="w-14 h-14 rounded-full bg-[#dde9f8] flex items-center justify-center text-[#042d65] font-bold">
             SIGN
           </div>
         );
@@ -68,14 +68,14 @@ export const TrafficRulesPreview: React.FC = () => {
   };
 
   return (
-    <section id="traffic-rules" className="bg-white text-[#14383b] scroll-mt-16 border-t border-[#d6e7e6]">
+    <section id="traffic-rules" className="bg-white text-[#071e40] scroll-mt-16 border-t border-[#d5e1f0]">
       <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-16">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div className="space-y-2">
-            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#042d65]">
               ROAD SAFETY &amp; RTO TEST PREP
             </p>
-            <h2 className="text-[28px] sm:text-[36px] font-bold text-[#14383b]">
+            <h2 className="text-[28px] sm:text-[36px] font-bold text-[#071e40]">
               Traffic Rules &amp; Road Signs
             </h2>
           </div>
@@ -87,8 +87,8 @@ export const TrafficRulesPreview: React.FC = () => {
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-3.5 py-1.5 rounded-[8px] text-[12px] font-semibold transition cursor-pointer ${
                   selectedCategory === cat
-                    ? 'bg-[#11656b] text-white'
-                    : 'bg-[#effbfa] text-[#48686b] border border-[#d6e7e6] hover:text-[#14383b]'
+                    ? 'bg-[#042d65] text-white'
+                    : 'bg-[#f4f7fc] text-[#435878] border border-[#d5e1f0] hover:text-[#071e40]'
                 }`}
               >
                 {cat}
@@ -101,17 +101,17 @@ export const TrafficRulesPreview: React.FC = () => {
           {filteredSigns.map((sign) => (
             <div
               key={sign.id}
-              className="p-5 rounded-[12px] bg-[#effbfa] border border-[#d6e7e6] flex items-center gap-4"
+              className="p-5 rounded-[12px] bg-[#f4f7fc] border border-[#d5e1f0] flex items-center gap-4"
             >
-              <div className="shrink-0 p-2 rounded-[10px] bg-white border border-[#d6e7e6]">
+              <div className="shrink-0 p-2 rounded-[10px] bg-white border border-[#d5e1f0]">
                 {renderSignGraphic(sign)}
               </div>
               <div className="space-y-1">
-                <span className="inline-block text-[10px] font-bold uppercase text-[#11656b] bg-[#d4f3f1] px-2 py-0.5 rounded-[4px]">
+                <span className="inline-block text-[10px] font-bold uppercase text-[#042d65] bg-[#dde9f8] px-2 py-0.5 rounded-[4px]">
                   {sign.category}
                 </span>
-                <h3 className="text-[15px] font-semibold text-[#14383b]">{sign.name}</h3>
-                <p className="text-[12px] text-[#48686b] leading-[1.4]">{sign.description}</p>
+                <h3 className="text-[15px] font-semibold text-[#071e40]">{sign.name}</h3>
+                <p className="text-[12px] text-[#435878] leading-[1.4]">{sign.description}</p>
               </div>
             </div>
           ))}
@@ -131,7 +131,7 @@ export const TrafficRulesPreview: React.FC = () => {
         title="Understanding Indian Road Signs"
         description="Essential knowledge for your RTO Learner’s Test and safe everyday driving."
       >
-        <div className="space-y-3 text-[13px] text-[#48686b]">
+        <div className="space-y-3 text-[13px] text-[#435878]">
           <div className="p-4 rounded-[10px] bg-[#fde9e8] border border-[#f4c7c5] text-[#9d3439]">
             <p className="font-semibold">1. Mandatory Signs (Circular with Red Border)</p>
             <p className="mt-1">Legally binding regulatory signs such as Stop, No Entry, and Speed Limits.</p>
@@ -140,7 +140,7 @@ export const TrafficRulesPreview: React.FC = () => {
             <p className="font-semibold">2. Cautionary Signs (Triangular)</p>
             <p className="mt-1">Warn drivers of curves, school zones, and pedestrian crossings ahead.</p>
           </div>
-          <div className="p-4 rounded-[10px] bg-[#d4f3f1] border border-[#bde7e4] text-[#11656b]">
+          <div className="p-4 rounded-[10px] bg-[#dde9f8] border border-[#c6daf6] text-[#042d65]">
             <p className="font-semibold">3. Informatory Signs (Rectangular)</p>
             <p className="mt-1">Show parking areas, hospitals, petrol pumps, and route guidance.</p>
           </div>

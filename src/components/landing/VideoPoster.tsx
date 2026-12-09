@@ -56,7 +56,7 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
   if (autoPlayPreview && isDirectVideoFile(videoUrl)) {
     return (
       <div
-        className={`relative overflow-hidden rounded-[10px] border border-[#d6e7e6] bg-[#14383b] select-none ${aspectClass}`}
+        className={`relative overflow-hidden rounded-[10px] border border-[#d5e1f0] bg-[#071e40] select-none ${aspectClass}`}
       >
         <video
           ref={videoElRef}
@@ -81,14 +81,14 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
           aria-label={title || `School video ${numStr}`}
           className="w-full h-full object-cover pointer-events-none"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14383b]/65 via-transparent to-[#14383b]/25" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071e40]/65 via-transparent to-[#071e40]/25" />
         <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between text-white text-[10px] font-bold tracking-[0.8px]">
           <span>GEM  /  LESSON LIBRARY</span>
           <span>{isPortrait ? '9:16' : '16:9'}</span>
         </div>
         <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-end justify-between">
           <span className="text-[40px] font-bold leading-none text-white">{numStr}</span>
-          <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#11656b] text-[10px] font-bold uppercase tracking-[0.6px] shadow-xs">
+          <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#042d65] text-[10px] font-bold uppercase tracking-[0.6px] shadow-xs">
             Playing
           </span>
         </div>
@@ -99,21 +99,21 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
   if (posterUrl) {
     return (
       <div
-        className={`relative overflow-hidden rounded-[10px] border border-[#d6e7e6] bg-[#14383b] group ${aspectClass}`}
+        className={`relative overflow-hidden rounded-[10px] border border-[#d5e1f0] bg-[#071e40] group ${aspectClass}`}
       >
         <img
           src={posterUrl}
           alt={title || `School video ${numStr}`}
           className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#14383b]/70 via-transparent to-[#14383b]/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#071e40]/70 via-transparent to-[#071e40]/30" />
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between text-white text-[10px] font-bold tracking-[0.8px]">
           <span>GEM  /  LESSON LIBRARY</span>
           <span>{isPortrait ? '9:16' : '16:9'}</span>
         </div>
         <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
           <span className="text-[40px] font-bold leading-none text-white">{numStr}</span>
-          <span className="w-11 h-11 rounded-full bg-white text-[#11656b] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <span className="w-11 h-11 rounded-full bg-white text-[#042d65] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
             <Play className="w-5 h-5 fill-current ml-0.5" />
           </span>
         </div>
@@ -125,8 +125,8 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
     <div
       className={`relative overflow-hidden rounded-[10px] flex flex-col justify-between p-4 select-none group transition-colors ${aspectClass} ${
         isPortrait
-          ? 'bg-[#9adfda] text-[#14383b]'
-          : 'bg-[#11656b] text-white'
+          ? 'bg-[#b7cef2] text-[#071e40]'
+          : 'bg-[#042d65] text-white'
       }`}
     >
       {/* Decorative road curves SVG */}
@@ -136,7 +136,7 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
         aria-hidden="true"
         className={`absolute bottom-2 right-2 pointer-events-none ${
           compact ? 'w-16 h-16' : 'w-32 h-32'
-        } ${isPortrait ? 'text-[#11656b]/20' : 'text-white/15'}`}
+        } ${isPortrait ? 'text-[#042d65]/20' : 'text-white/15'}`}
       >
         <path
           d="M12 116C44 116 48 76 74 58C96 42 108 26 118 12"
@@ -146,7 +146,7 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
         />
         <path
           d="M12 116C44 116 48 76 74 58C96 42 108 26 118 12"
-          stroke={isPortrait ? '#effbfa' : '#d4f3f1'}
+          stroke={isPortrait ? '#f4f7fc' : '#dde9f8'}
           strokeOpacity="0.45"
           strokeWidth="2"
           strokeDasharray="6 6"
@@ -178,8 +178,8 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
             compact ? 'p-2' : 'p-3'
           } ${
             isPortrait
-              ? 'bg-[#effbfa] text-[#11656b]'
-              : 'bg-white text-[#11656b]'
+              ? 'bg-[#f4f7fc] text-[#042d65]'
+              : 'bg-white text-[#042d65]'
           }`}
         >
           <Play className={`${compact ? 'w-3.5 h-3.5' : 'w-5 h-5'} fill-current ml-0.5`} />

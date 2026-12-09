@@ -31,6 +31,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { useAuth } from '../../context/AuthContext';
 import {
   formatDate,
@@ -472,11 +473,10 @@ export const DrivingTestsPage: React.FC = () => {
     setNewTestModalOpen(false);
   };
 
+  const [confirmDeleteTest, setConfirmDeleteTest] = useState<{ id: string; name: string } | null>(null);
+
   const handleDeleteTest = (rtoId: string, candName: string) => {
-    if (window.confirm(`Are you sure you want to remove this driving test entry for ${candName}?`)) {
-      db.deleteRTORecord(rtoId, currentRole);
-      setDataVersion((v) => v + 1);
-    }
+    setConfirmDeleteTest({ id: rtoId, name: candName });
   };
 
   return (
@@ -727,7 +727,7 @@ export const DrivingTestsPage: React.FC = () => {
                           `Hi ${item.candidate.full_name}, your RTO Driving Test is on ${formatDate(item.rto.test_date)} at ${formatTime12(item.rto.test_time)}.`
                         )}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="p-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-600 transition-colors"
                         title="WhatsApp Reminder"
                       >
@@ -1746,6 +1746,23 @@ export const DrivingTestsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteTest)}
+        onClose={() => setConfirmDeleteTest(null)}
+        onConfirm={() => {
+          if (!confirmDeleteTest) return;
+          db.deleteRTORecord(confirmDeleteTest.id, currentRole);
+          setDataVersion((v) => v + 1);
+        }}
+        title="Remove Driving Test Entry"
+        message={
+          confirmDeleteTest
+            ? `Are you sure you want to remove this driving test entry for ${confirmDeleteTest.name}?`
+            : ''
+        }
+        confirmLabel="Remove Entry"
+      />
     </div>
   );
 };

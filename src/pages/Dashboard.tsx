@@ -197,13 +197,13 @@ export const Dashboard: React.FC = () => {
     <div className="flex flex-col gap-5">
       {/* Greeting Header (node 13:537) */}
       <div className="flex flex-col gap-1">
-        <p className="text-[11px] font-bold tracking-[1.2px] uppercase text-[#11656b] dark:text-teal-300">
+        <p className="text-[11px] font-bold tracking-[1.2px] uppercase text-[#042d65] dark:text-teal-300">
           GEM DRIVING SCHOOL  /  BALLARI
         </p>
-        <h1 className="text-[28px] sm:text-[36px] font-bold leading-[1.2] text-[#14383b] dark:text-white">
+        <h1 className="text-[28px] sm:text-[36px] font-bold leading-[1.2] text-[#071e40] dark:text-white">
           Good morning, {firstName}.
         </h1>
-        <p className="text-[13px] text-[#48686b] dark:text-slate-400">
+        <p className="text-[13px] text-[#435878] dark:text-slate-400">
           Here’s what’s moving at GEM today.
         </p>
       </div>
@@ -213,76 +213,76 @@ export const Dashboard: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div
             onClick={() => navigate('/payments')}
-            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda] transition"
+            className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#b7cef2] transition"
           >
-            <span className="text-[11px] font-bold uppercase text-[#11656b] dark:text-teal-300">
+            <span className="text-[11px] font-bold uppercase text-[#042d65] dark:text-teal-300">
               PAYMENTS RECEIVED
             </span>
-            <span className="text-[26px] font-bold text-[#14383b] dark:text-white">
+            <span className="text-[26px] font-bold text-[#071e40] dark:text-white">
               {formatINR(thisMonthCollection)}
             </span>
-            <span className="text-[13px] text-[#48686b] dark:text-slate-400">This month</span>
+            <span className="text-[13px] text-[#435878] dark:text-slate-400">This month</span>
           </div>
 
           <div
             onClick={() => navigate('/pending-balance')}
-            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda] transition"
+            className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#b7cef2] transition"
           >
-            <span className="text-[11px] font-bold uppercase text-[#11656b] dark:text-teal-300">
+            <span className="text-[11px] font-bold uppercase text-[#042d65] dark:text-teal-300">
               PENDING BALANCE
             </span>
-            <span className="text-[26px] font-bold text-[#14383b] dark:text-white">
+            <span className="text-[26px] font-bold text-[#071e40] dark:text-white">
               {formatINR(totalPendingBalance)}
             </span>
-            <span className="text-[13px] text-[#48686b] dark:text-slate-400">
+            <span className="text-[13px] text-[#435878] dark:text-slate-400">
               Across {pendingPaymentsList.length} candidates
             </span>
           </div>
 
           <div
             onClick={() => navigate('/expenses')}
-            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda] transition"
+            className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-1 cursor-pointer hover:border-[#b7cef2] transition"
           >
-            <span className="text-[11px] font-bold uppercase text-[#11656b] dark:text-teal-300">
+            <span className="text-[11px] font-bold uppercase text-[#042d65] dark:text-teal-300">
               EXPENSES
             </span>
-            <span className="text-[26px] font-bold text-[#14383b] dark:text-white">
+            <span className="text-[26px] font-bold text-[#071e40] dark:text-white">
               {formatINR(thisMonthTotalExpense)}
             </span>
-            <span className="text-[13px] text-[#48686b] dark:text-slate-400">This month</span>
+            <span className="text-[13px] text-[#435878] dark:text-slate-400">This month</span>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div
             onClick={() => navigate('/appointments')}
-            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda]"
+            className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#b7cef2]"
           >
-            <span className="text-[11px] font-bold uppercase text-[#11656b]">TODAY’S CLASSES</span>
-            <span className="text-[24px] font-bold text-[#14383b] dark:text-white">{todayAppointments.length}</span>
+            <span className="text-[11px] font-bold uppercase text-[#042d65]">TODAY’S CLASSES</span>
+            <span className="text-[24px] font-bold text-[#071e40] dark:text-white">{todayAppointments.length}</span>
           </div>
           <div
             onClick={() => navigate('/candidates')}
-            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda]"
+            className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#b7cef2]"
           >
-            <span className="text-[11px] font-bold uppercase text-[#11656b]">ACTIVE LEARNERS</span>
-            <span className="text-[24px] font-bold text-[#14383b] dark:text-white">{activeCandidates}</span>
+            <span className="text-[11px] font-bold uppercase text-[#042d65]">ACTIVE LEARNERS</span>
+            <span className="text-[24px] font-bold text-[#071e40] dark:text-white">{activeCandidates}</span>
           </div>
           <div
             onClick={() => navigate('/instructors')}
-            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda]"
+            className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#b7cef2]"
           >
-            <span className="text-[11px] font-bold uppercase text-[#11656b]">INSTRUCTORS</span>
-            <span className="text-[24px] font-bold text-[#14383b] dark:text-white">
+            <span className="text-[11px] font-bold uppercase text-[#042d65]">INSTRUCTORS</span>
+            <span className="text-[24px] font-bold text-[#071e40] dark:text-white">
               {instructorsAvailable} / {instructors.length}
             </span>
           </div>
           <div
             onClick={() => navigate('/vehicles')}
-            className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#9adfda]"
+            className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-4 flex flex-col gap-1 cursor-pointer hover:border-[#b7cef2]"
           >
-            <span className="text-[11px] font-bold uppercase text-[#11656b]">VEHICLES READY</span>
-            <span className="text-[24px] font-bold text-[#14383b] dark:text-white">
+            <span className="text-[11px] font-bold uppercase text-[#042d65]">VEHICLES READY</span>
+            <span className="text-[24px] font-bold text-[#071e40] dark:text-white">
               {vehiclesAvailable} / {vehicles.length}
             </span>
           </div>
@@ -293,13 +293,13 @@ export const Dashboard: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left: Today's Schedule */}
         <div className="lg:col-span-8 flex flex-col gap-4">
-          <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-4">
+          <div className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-[20px] font-semibold text-[#14383b] dark:text-white">
+                <h2 className="text-[20px] font-semibold text-[#071e40] dark:text-white">
                   Today’s Schedule
                 </h2>
-                <p className="text-[13px] text-[#48686b] dark:text-slate-400">
+                <p className="text-[13px] text-[#435878] dark:text-slate-400">
                   {formattedFullDate} · Ballari
                 </p>
               </div>
@@ -309,8 +309,8 @@ export const Dashboard: React.FC = () => {
             </div>
 
             {groupedSchedule.length === 0 ? (
-              <div className="py-10 text-center bg-[#effbfa] dark:bg-slate-800/40 rounded-[10px] border border-[#d6e7e6] dark:border-slate-800">
-                <p className="text-[13px] font-medium text-[#48686b]">
+              <div className="py-10 text-center bg-[#f4f7fc] dark:bg-slate-800/40 rounded-[10px] border border-[#d5e1f0] dark:border-slate-800">
+                <p className="text-[13px] font-medium text-[#435878]">
                   No classes scheduled for today.
                 </p>
                 <div className="mt-3">
@@ -332,22 +332,22 @@ export const Dashboard: React.FC = () => {
                             <Calendar className="w-3 h-3" />
                             Instructor
                           </Badge>
-                          <span className="text-[14px] font-semibold text-[#14383b] dark:text-white">
+                          <span className="text-[14px] font-semibold text-[#071e40] dark:text-white">
                             {inst?.name || 'Instructor'}
                           </span>
                         </div>
-                        <span className="text-[12px] font-medium text-[#48686b]">
+                        <span className="text-[12px] font-medium text-[#435878]">
                           {apps.length} {apps.length === 1 ? 'lesson' : 'lessons'}
                         </span>
                       </div>
 
                       {/* Table Heading */}
-                      <div className="hidden sm:grid sm:grid-cols-12 gap-2 items-center bg-[#effbfa] dark:bg-slate-800 px-3 py-2.5 rounded-[6px] text-[12px]">
-                        <span className="col-span-2 text-[#11656b] font-medium">Time</span>
-                        <span className="col-span-3 text-[#14383b] dark:text-white font-semibold">Candidate</span>
-                        <span className="col-span-2 text-[#14383b] dark:text-slate-300">Lesson</span>
-                        <span className="col-span-2 text-[#14383b] dark:text-slate-300">Vehicle</span>
-                        <span className="col-span-3 text-right text-[11px] font-bold uppercase text-[#48686b]">
+                      <div className="hidden sm:grid sm:grid-cols-12 gap-2 items-center bg-[#f4f7fc] dark:bg-slate-800 px-3 py-2.5 rounded-[6px] text-[12px]">
+                        <span className="col-span-2 text-[#042d65] font-medium">Time</span>
+                        <span className="col-span-3 text-[#071e40] dark:text-white font-semibold">Candidate</span>
+                        <span className="col-span-2 text-[#071e40] dark:text-slate-300">Lesson</span>
+                        <span className="col-span-2 text-[#071e40] dark:text-slate-300">Vehicle</span>
+                        <span className="col-span-3 text-right text-[11px] font-bold uppercase text-[#435878]">
                           STATUS / ACTION
                         </span>
                       </div>
@@ -365,28 +365,28 @@ export const Dashboard: React.FC = () => {
                               key={app.id}
                               className={`grid grid-cols-1 sm:grid-cols-12 gap-2 items-center px-3 py-2.5 rounded-[6px] text-[12px] transition ${
                                 isUpNext
-                                  ? 'bg-[#effbfa] dark:bg-slate-800/80 border border-[#d6e7e6] dark:border-slate-700'
-                                  : 'bg-white dark:bg-slate-900 hover:bg-[#effbfa]/60'
+                                  ? 'bg-[#f4f7fc] dark:bg-slate-800/80 border border-[#d5e1f0] dark:border-slate-700'
+                                  : 'bg-white dark:bg-slate-900 hover:bg-[#f4f7fc]/60'
                               }`}
                             >
-                              <div className="sm:col-span-2 font-medium text-[#11656b]">
+                              <div className="sm:col-span-2 font-medium text-[#042d65]">
                                 {formatTime12(app.start_time)}
                               </div>
 
                               <div
                                 onClick={() => cand && navigate(`/candidates/${cand.id}`)}
-                                className="sm:col-span-3 font-semibold text-[#14383b] dark:text-white hover:text-[#11656b] cursor-pointer truncate"
+                                className="sm:col-span-3 font-semibold text-[#071e40] dark:text-white hover:text-[#042d65] cursor-pointer truncate"
                               >
                                 {cand?.full_name || 'Candidate'}
                               </div>
 
-                              <div className="sm:col-span-2 text-[#14383b] dark:text-slate-300">
+                              <div className="sm:col-span-2 text-[#071e40] dark:text-slate-300">
                                 {stats
                                   ? `Class ${Math.min(stats.classes_completed + 1, stats.total_classes)} / ${stats.total_classes}`
                                   : 'Session'}
                               </div>
 
-                              <div className="sm:col-span-2 text-[#48686b] dark:text-slate-400 truncate">
+                              <div className="sm:col-span-2 text-[#435878] dark:text-slate-400 truncate">
                                 {veh ? veh.model : '—'}
                               </div>
 
@@ -406,14 +406,14 @@ export const Dashboard: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => handleQuickStatus(app.id, 'completed')}
-                                      className="px-2 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d6e7e6] text-[#11656b] hover:bg-[#d4f3f1] cursor-pointer"
+                                      className="px-2 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d5e1f0] text-[#042d65] hover:bg-[#dde9f8] cursor-pointer"
                                     >
                                       Done
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleQuickStatus(app.id, 'absent')}
-                                      className="px-2 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d6e7e6] text-[#9d3439] hover:bg-[#fde9e8] cursor-pointer"
+                                      className="px-2 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d5e1f0] text-[#9d3439] hover:bg-[#fde9e8] cursor-pointer"
                                     >
                                       Absent
                                     </button>
@@ -442,54 +442,54 @@ export const Dashboard: React.FC = () => {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div
               onClick={() => navigate('/candidates')}
-              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#9adfda]"
+              className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#b7cef2]"
             >
-              <div className="flex items-center justify-between text-[#11656b] mb-1">
+              <div className="flex items-center justify-between text-[#042d65] mb-1">
                 <span className="text-[11px] font-bold uppercase">Candidates</span>
                 <Users className="w-4 h-4" />
               </div>
-              <p className="text-[20px] font-bold text-[#14383b] dark:text-white">{candidates.length}</p>
-              <p className="text-[11px] text-[#48686b]">{activeCandidates} active</p>
+              <p className="text-[20px] font-bold text-[#071e40] dark:text-white">{candidates.length}</p>
+              <p className="text-[11px] text-[#435878]">{activeCandidates} active</p>
             </div>
 
             <div
               onClick={() => navigate('/instructors')}
-              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#9adfda]"
+              className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#b7cef2]"
             >
-              <div className="flex items-center justify-between text-[#11656b] mb-1">
+              <div className="flex items-center justify-between text-[#042d65] mb-1">
                 <span className="text-[11px] font-bold uppercase">Instructors</span>
                 <GraduationCap className="w-4 h-4" />
               </div>
-              <p className="text-[20px] font-bold text-[#14383b] dark:text-white">
+              <p className="text-[20px] font-bold text-[#071e40] dark:text-white">
                 {instructorsAvailable}/{instructors.length}
               </p>
-              <p className="text-[11px] text-[#48686b]">On duty</p>
+              <p className="text-[11px] text-[#435878]">On duty</p>
             </div>
 
             <div
               onClick={() => navigate('/vehicles')}
-              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#9adfda]"
+              className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#b7cef2]"
             >
-              <div className="flex items-center justify-between text-[#11656b] mb-1">
+              <div className="flex items-center justify-between text-[#042d65] mb-1">
                 <span className="text-[11px] font-bold uppercase">Vehicles</span>
                 <Car className="w-4 h-4" />
               </div>
-              <p className="text-[20px] font-bold text-[#14383b] dark:text-white">
+              <p className="text-[20px] font-bold text-[#071e40] dark:text-white">
                 {vehiclesAvailable}/{vehicles.length}
               </p>
-              <p className="text-[11px] text-[#48686b]">Available</p>
+              <p className="text-[11px] text-[#435878]">Available</p>
             </div>
 
             <div
               onClick={() => navigate('/driving-tests')}
-              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#9adfda]"
+              className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-4 cursor-pointer hover:border-[#b7cef2]"
             >
-              <div className="flex items-center justify-between text-[#11656b] mb-1">
+              <div className="flex items-center justify-between text-[#042d65] mb-1">
                 <span className="text-[11px] font-bold uppercase">Driving Tests</span>
                 <FileCheck2 className="w-4 h-4" />
               </div>
-              <p className="text-[20px] font-bold text-[#14383b] dark:text-white">{upcomingTests.length}</p>
-              <p className="text-[11px] text-[#48686b]">
+              <p className="text-[20px] font-bold text-[#071e40] dark:text-white">{upcomingTests.length}</p>
+              <p className="text-[11px] text-[#435878]">
                 {testsTomorrow.length > 0 ? `${testsTomorrow.length} tomorrow` : 'Upcoming'}
               </p>
             </div>
@@ -497,29 +497,29 @@ export const Dashboard: React.FC = () => {
 
           {/* Admin 6-Month Revenue Overview */}
           {isAdmin && (
-            <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 space-y-4">
+            <div className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-[16px] font-semibold text-[#14383b] dark:text-white">
+                  <h3 className="text-[16px] font-semibold text-[#071e40] dark:text-white">
                     Monthly Profit &amp; Loss
                   </h3>
-                  <p className="text-[12px] text-[#48686b]">Revenue vs expenses for the current month</p>
+                  <p className="text-[12px] text-[#435878]">Revenue vs expenses for the current month</p>
                 </div>
                 <Badge variant="teal" size="sm">Admin</Badge>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 p-3 rounded-[8px] bg-[#effbfa] dark:bg-slate-800/60 text-center">
+              <div className="grid grid-cols-3 gap-3 p-3 rounded-[8px] bg-[#f4f7fc] dark:bg-slate-800/60 text-center">
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-[#48686b]">Revenue</span>
-                  <div className="text-[14px] font-bold text-[#11656b] mt-0.5">{formatINR(thisMonthCollection)}</div>
+                  <span className="text-[10px] font-bold uppercase text-[#435878]">Revenue</span>
+                  <div className="text-[14px] font-bold text-[#042d65] mt-0.5">{formatINR(thisMonthCollection)}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-[#48686b]">Expenses</span>
+                  <span className="text-[10px] font-bold uppercase text-[#435878]">Expenses</span>
                   <div className="text-[14px] font-bold text-[#9d3439] mt-0.5">{formatINR(thisMonthTotalExpense)}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-[#48686b]">Net Margin</span>
-                  <div className={`text-[14px] font-bold mt-0.5 ${thisMonthNet >= 0 ? 'text-[#14383b] dark:text-white' : 'text-[#9d3439]'}`}>
+                  <span className="text-[10px] font-bold uppercase text-[#435878]">Net Margin</span>
+                  <div className={`text-[14px] font-bold mt-0.5 ${thisMonthNet >= 0 ? 'text-[#071e40] dark:text-white' : 'text-[#9d3439]'}`}>
                     {formatINR(thisMonthNet)}
                   </div>
                 </div>
@@ -533,9 +533,9 @@ export const Dashboard: React.FC = () => {
                       <div
                         style={{ height: `${heightPercent}%` }}
                         title={`${m.label}: ${formatINR(m.income)}`}
-                        className="w-full max-w-[32px] rounded-t-[6px] bg-[#11656b] hover:bg-[#0d5257] transition-all"
+                        className="w-full max-w-[32px] rounded-t-[6px] bg-[#042d65] hover:bg-[#032350] transition-all"
                       />
-                      <span className="text-[10px] font-medium text-[#48686b]">{m.label}</span>
+                      <span className="text-[10px] font-medium text-[#435878]">{m.label}</span>
                     </div>
                   );
                 })}
@@ -547,16 +547,16 @@ export const Dashboard: React.FC = () => {
         {/* Right Action Rail (node 13:673) */}
         <div className="lg:col-span-4 flex flex-col gap-3">
           {/* Up Next Card (node 13:674) */}
-          <div className="bg-[#d4f3f1] dark:bg-teal-950/50 border border-[#bde7e4] dark:border-teal-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
-            <p className="text-[11px] font-bold uppercase text-[#11656b] dark:text-teal-300">
+          <div className="bg-[#dde9f8] dark:bg-teal-950/50 border border-[#c6daf6] dark:border-teal-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
+            <p className="text-[11px] font-bold uppercase text-[#042d65] dark:text-teal-300">
               {nextLesson ? `UP NEXT  /  ${formatTime12(nextLesson.start_time)}` : 'UP NEXT'}
             </p>
             {nextLesson ? (
               <>
-                <p className="text-[22px] font-bold text-[#14383b] dark:text-white leading-tight">
+                <p className="text-[22px] font-bold text-[#071e40] dark:text-white leading-tight">
                   {nextCandidate?.full_name || 'Scheduled Learner'}
                 </p>
-                <div className="text-[13px] text-[#48686b] dark:text-slate-300 leading-[1.4]">
+                <div className="text-[13px] text-[#435878] dark:text-slate-300 leading-[1.4]">
                   <p>
                     {nextInstructor?.name || 'Instructor'} · {nextVehicle?.model || 'Training Car'}
                   </p>
@@ -569,7 +569,7 @@ export const Dashboard: React.FC = () => {
                 </div>
               </>
             ) : (
-              <p className="text-[13px] text-[#48686b] dark:text-slate-300">
+              <p className="text-[13px] text-[#435878] dark:text-slate-300">
                 No upcoming lessons remaining for today.
               </p>
             )}
@@ -579,12 +579,12 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* Follow-ups Card (node 13:680) */}
-          <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
-            <h3 className="text-[20px] font-semibold text-[#14383b] dark:text-white">Follow-ups</h3>
-            <p className="text-[13px] text-[#48686b] dark:text-slate-400">
+          <div className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
+            <h3 className="text-[20px] font-semibold text-[#071e40] dark:text-white">Follow-ups</h3>
+            <p className="text-[13px] text-[#435878] dark:text-slate-400">
               {newEnquiriesCount} new training {newEnquiriesCount === 1 ? 'enquiry' : 'enquiries'}
             </p>
-            <p className="text-[13px] text-[#48686b] dark:text-slate-400">
+            <p className="text-[13px] text-[#435878] dark:text-slate-400">
               {contactedEnquiriesCount} {contactedEnquiriesCount === 1 ? 'enquiry' : 'enquiries'} awaiting a callback
             </p>
             {dueFollowUps.length > 0 && (
@@ -599,8 +599,8 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* Licence Renewals Card (node 13:686) */}
-          <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
-            <h3 className="text-[20px] font-semibold text-[#14383b] dark:text-white">Licence renewals</h3>
+          <div className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 flex flex-col gap-2.5 items-start">
+            <h3 className="text-[20px] font-semibold text-[#071e40] dark:text-white">Licence renewals</h3>
             <Badge variant="teal" size="sm">
               <Calendar className="w-3 h-3" />
               {dueRenewals.length} due within 30 days
@@ -637,28 +637,28 @@ export const Dashboard: React.FC = () => {
           {isAdmin && (dueRenewals.length > 0 || unknownRenewals.length > 0) && (
             <div
               id="renewals-due"
-              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 space-y-3"
+              className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <RefreshCw className="w-4 h-4 text-[#11656b]" />
-                  <h3 className="text-[15px] font-semibold text-[#14383b] dark:text-white">Renewals Triage</h3>
+                  <RefreshCw className="w-4 h-4 text-[#042d65]" />
+                  <h3 className="text-[15px] font-semibold text-[#071e40] dark:text-white">Renewals Triage</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate('/renewals')}
-                  className="text-[12px] font-semibold text-[#11656b] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-[12px] font-semibold text-[#042d65] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   All <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 bg-[#effbfa] p-1 rounded-[8px] border border-[#d6e7e6] text-[11px] font-semibold">
+              <div className="flex items-center gap-1 bg-[#f4f7fc] p-1 rounded-[8px] border border-[#d5e1f0] text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => setRenewalTab('due')}
                   className={`flex-1 py-1.5 px-2 rounded-[6px] transition cursor-pointer ${
-                    renewalTab === 'due' ? 'bg-white text-[#14383b] border border-[#d6e7e6]' : 'text-[#48686b]'
+                    renewalTab === 'due' ? 'bg-white text-[#071e40] border border-[#d5e1f0]' : 'text-[#435878]'
                   }`}
                 >
                   Due ({dueRenewals.length})
@@ -667,7 +667,7 @@ export const Dashboard: React.FC = () => {
                   type="button"
                   onClick={() => setRenewalTab('unknown')}
                   className={`flex-1 py-1.5 px-2 rounded-[6px] transition cursor-pointer ${
-                    renewalTab === 'unknown' ? 'bg-white text-[#14383b] border border-[#d6e7e6]' : 'text-[#48686b]'
+                    renewalTab === 'unknown' ? 'bg-white text-[#071e40] border border-[#d5e1f0]' : 'text-[#435878]'
                   }`}
                 >
                   Unknown ({unknownRenewals.length})
@@ -683,12 +683,12 @@ export const Dashboard: React.FC = () => {
                   return (
                   <div
                     key={rc.id}
-                    className="p-3 rounded-[8px] border border-[#d6e7e6] bg-[#effbfa]/70 space-y-2"
+                    className="p-3 rounded-[8px] border border-[#d5e1f0] bg-[#f4f7fc]/70 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[12px] font-semibold text-[#14383b] truncate">{rc.full_name}</p>
-                        <p className="text-[11px] text-[#48686b]">
+                        <p className="text-[12px] font-semibold text-[#071e40] truncate">{rc.full_name}</p>
+                        <p className="text-[11px] text-[#435878]">
                           {formatPhone(rc.phone)} ·{' '}
                           {rc.licence_expiry_date ? formatDate(rc.licence_expiry_date) : 'Expiry unknown'}
                         </p>
@@ -708,15 +708,15 @@ export const Dashboard: React.FC = () => {
                           `Hi ${rc.full_name}, your driving licence expiry is ${rc.licence_expiry_date || 'upcoming'}. Reply to schedule your renewal with GEM Driving School.`
                         )}
                         target="_blank"
-                        rel="noreferrer"
-                        className="px-2.5 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d6e7e6] text-[#11656b] hover:bg-[#d4f3f1]"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-[6px] bg-white border border-[#d5e1f0] text-[#042d65] hover:bg-[#dde9f8]"
                       >
                         WhatsApp
                       </a>
                       <button
                         type="button"
                         onClick={() => handleOpenCompleteRenewal(rc)}
-                        className="px-2.5 py-1 text-[11px] font-semibold rounded-[6px] bg-[#11656b] text-white hover:bg-[#0d5257] cursor-pointer"
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-[6px] bg-[#042d65] text-white hover:bg-[#032350] cursor-pointer"
                       >
                         Complete
                       </button>
@@ -732,31 +732,31 @@ export const Dashboard: React.FC = () => {
           {isAdmin && (
             <div
               id="offers-control"
-              className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 space-y-3"
+              className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-[#11656b]" />
-                  <h3 className="text-[15px] font-semibold text-[#14383b] dark:text-white">Website Offers</h3>
+                  <Tag className="w-4 h-4 text-[#042d65]" />
+                  <h3 className="text-[15px] font-semibold text-[#071e40] dark:text-white">Website Offers</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate('/settings?tab=offers')}
-                  className="text-[12px] font-semibold text-[#11656b] hover:underline cursor-pointer"
+                  className="text-[12px] font-semibold text-[#042d65] hover:underline cursor-pointer"
                 >
                   Edit
                 </button>
               </div>
 
-              <div className="flex items-center justify-between p-2.5 rounded-[8px] bg-[#effbfa] border border-[#d6e7e6]">
-                <span className="text-[12px] font-semibold text-[#14383b]">Show Offers Section</span>
+              <div className="flex items-center justify-between p-2.5 rounded-[8px] bg-[#f4f7fc] border border-[#d5e1f0]">
+                <span className="text-[12px] font-semibold text-[#071e40]">Show Offers Section</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={isOffersSectionEnabled}
                   onClick={handleToggleOffersSection}
                   className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                    isOffersSectionEnabled ? 'bg-[#11656b]' : 'bg-[#d6e7e6]'
+                    isOffersSectionEnabled ? 'bg-[#042d65]' : 'bg-[#d5e1f0]'
                   }`}
                 >
                   <span
@@ -779,11 +779,11 @@ export const Dashboard: React.FC = () => {
                   return (
                     <div
                       key={offer.id}
-                      className="flex items-center justify-between gap-2 p-2 rounded-[8px] border border-[#d6e7e6]"
+                      className="flex items-center justify-between gap-2 p-2 rounded-[8px] border border-[#d5e1f0]"
                     >
                       <div className="min-w-0">
-                        <p className="text-[12px] font-medium text-[#14383b] truncate">{offer.title}</p>
-                        <p className="text-[10px] text-[#48686b]">
+                        <p className="text-[12px] font-medium text-[#071e40] truncate">{offer.title}</p>
+                        <p className="text-[10px] text-[#435878]">
                           {isLive ? 'Published' : 'Draft'} · {offer.badge}
                         </p>
                       </div>
@@ -794,7 +794,7 @@ export const Dashboard: React.FC = () => {
                         aria-label={`Toggle ${offer.title}`}
                         onClick={() => handleToggleSingleOfferStatus(offer)}
                         className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                          isLive ? 'bg-[#11656b]' : 'bg-[#d6e7e6]'
+                          isLive ? 'bg-[#042d65]' : 'bg-[#d5e1f0]'
                         }`}
                       >
                         <span
@@ -833,7 +833,7 @@ export const Dashboard: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
                   Completion Date *
                 </label>
                 <input
@@ -845,7 +845,7 @@ export const Dashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
                   New Licence Expiry Date *
                 </label>
                 <input
@@ -859,7 +859,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+              <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
                 Licence Number (Optional)
               </label>
               <input
@@ -872,7 +872,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+              <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
                 Completion Notes
               </label>
               <textarea

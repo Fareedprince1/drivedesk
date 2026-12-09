@@ -85,12 +85,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
     matchingReceipts.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[#14383b]/40 backdrop-blur-[2px] animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[#071e40]/40 backdrop-blur-[2px] animate-fade-in">
       <div className="fixed inset-0" onClick={onClose} />
-      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-[12px] shadow-2xl border border-[#d6e7e6] dark:border-slate-800 overflow-hidden z-10">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-[12px] shadow-2xl border border-[#d5e1f0] dark:border-slate-800 overflow-hidden z-10">
         {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3.5 border-b border-[#d6e7e6] dark:border-slate-800 gap-3 bg-[#effbfa]/70">
-          <Search className="w-5 h-5 text-[#11656b] dark:text-teal-400 shrink-0" />
+        <div className="flex items-center px-4 py-3.5 border-b border-[#d5e1f0] dark:border-slate-800 gap-3 bg-[#f4f7fc]/70">
+          <Search className="w-5 h-5 text-[#042d65] dark:text-teal-400 shrink-0" />
           <input
             type="text"
             autoFocus

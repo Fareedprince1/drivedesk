@@ -31,6 +31,7 @@ import { DEFAULT_LANDING_CONFIG, DEFAULT_OFFERS } from '../../data/landingData';
 import { VideoPoster } from '../../components/landing/VideoPoster';
 import { formatINR, formatDateTime, getTodayIST } from '../../lib/formatters';
 import { Modal } from '../../components/common/Modal';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { Badge } from '../../components/common/Badge';
 import { useAuth } from '../../context/AuthContext';
 import { exportToJSON } from '../../lib/exportUtils';
@@ -189,12 +190,24 @@ export const SettingsPage: React.FC = () => {
     setPackages(db.getPackages());
   };
 
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
+
   const handleDeletePackage = (pkg: Package) => {
-    if (window.confirm(`Are you sure you want to permanently delete package "${pkg.name}"?`)) {
-      db.deletePackage(pkg.id, role);
-      setPackages(db.getPackages());
-      setActivityLogs(db.getActivityLogs());
-    }
+    setConfirmAction({
+      title: 'Delete Package',
+      message: `Are you sure you want to permanently delete package "${pkg.name}"?`,
+      confirmLabel: 'Delete Package',
+      onConfirm: () => {
+        db.deletePackage(pkg.id, role);
+        setPackages(db.getPackages());
+        setActivityLogs(db.getActivityLogs());
+      },
+    });
   };
 
   const handleSaveSettings = (e: React.FormEvent) => {
@@ -226,15 +239,20 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleResetLandingToDefault = () => {
-    if (window.confirm('Reset all landing page sections, copy, offers, and contact info to default?')) {
-      setLandingConfig(DEFAULT_LANDING_CONFIG);
-      db.saveLandingConfig(DEFAULT_LANDING_CONFIG);
-      db.saveOffers(DEFAULT_OFFERS, role);
-      setOffers(db.getOffers());
-      setOfferError('');
-      setSaveMessage('Landing page and offers reset to clean default config.');
-      setTimeout(() => setSaveMessage(''), 3000);
-    }
+    setConfirmAction({
+      title: 'Reset Landing Page & Offers',
+      message: 'Reset all landing page sections, copy, offers, and contact info to default?',
+      confirmLabel: 'Reset to Default',
+      onConfirm: () => {
+        setLandingConfig(DEFAULT_LANDING_CONFIG);
+        db.saveLandingConfig(DEFAULT_LANDING_CONFIG);
+        db.saveOffers(DEFAULT_OFFERS, role);
+        setOffers(db.getOffers());
+        setOfferError('');
+        setSaveMessage('Landing page and offers reset to clean default config.');
+        setTimeout(() => setSaveMessage(''), 3000);
+      },
+    });
   };
 
   const handleClearData = async () => {
@@ -993,7 +1011,7 @@ export const SettingsPage: React.FC = () => {
               <div className="font-semibold text-slate-800 dark:text-slate-200">How to add staff members:</div>
               <ul className="list-disc list-inside space-y-1 text-slate-500 dark:text-slate-400">
                 <li>Tell your receptionist to register directly on the <strong>Create Account</strong> tab at the <a href="/login" className="text-teal-600 underline">Login Portal</a> with role <strong>Staff</strong>.</li>
-                <li>Or invite them by email directly from your <a href="https://supabase.com" target="_blank" rel="noreferrer" className="text-teal-600 underline">Supabase Authentication Dashboard</a>.</li>
+                <li>Or invite them by email directly from your <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" className="text-teal-600 underline">Supabase Authentication Dashboard</a>.</li>
                 <li>Their permissions will automatically restrict them from Expenses, Reports, and Settings.</li>
               </ul>
             </div>
@@ -1360,7 +1378,7 @@ export const SettingsPage: React.FC = () => {
               <a
                 href="/"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition"
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -1766,7 +1784,7 @@ export const SettingsPage: React.FC = () => {
                   });
                   setIsVideoModalOpen(true);
                 }}
-                className="px-4 py-2.5 rounded-[10px] bg-[#11656b] hover:bg-[#0d5257] text-white text-[13px] font-semibold cursor-pointer"
+                className="px-4 py-2.5 rounded-[10px] bg-[#042d65] hover:bg-[#032350] text-white text-[13px] font-semibold cursor-pointer"
               >
                 + Add video
               </button>
@@ -1775,8 +1793,8 @@ export const SettingsPage: React.FC = () => {
                 onClick={() => setIsReorderingVideos((prev) => !prev)}
                 className={`px-4 py-2.5 rounded-[10px] border text-[13px] font-semibold cursor-pointer ${
                   isReorderingVideos
-                    ? 'bg-[#9adfda] border-[#7fd2cc] text-[#14383b]'
-                    : 'bg-white border-[#d6e7e6] text-[#11656b] hover:bg-[#effbfa]'
+                    ? 'bg-[#b7cef2] border-[#9bbbe9] text-[#071e40]'
+                    : 'bg-white border-[#d5e1f0] text-[#042d65] hover:bg-[#f4f7fc]'
                 }`}
               >
                 {isReorderingVideos ? 'Done reordering' : 'Reorder videos'}
@@ -1784,8 +1802,8 @@ export const SettingsPage: React.FC = () => {
               <a
                 href="/videos"
                 target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-white border border-[#d6e7e6] text-[#11656b] text-[13px] font-semibold hover:bg-[#effbfa]"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-white border border-[#d5e1f0] text-[#042d65] text-[13px] font-semibold hover:bg-[#f4f7fc]"
               >
                 <span>Public preview</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -1799,16 +1817,16 @@ export const SettingsPage: React.FC = () => {
             </div>
           )}
 
-          <div className="bg-white dark:bg-slate-900 border border-[#d6e7e6] dark:border-slate-800 rounded-[12px] p-5 space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 rounded-[12px] p-5 space-y-4">
             <div>
-              <h2 className="text-[18px] font-semibold text-[#14383b] dark:text-white">School videos</h2>
-              <p className="text-[12px] text-[#48686b]">
+              <h2 className="text-[18px] font-semibold text-[#071e40] dark:text-white">School videos</h2>
+              <p className="text-[12px] text-[#435878]">
                 {videos.length} video records · {videos.filter((v) => v.status === 'published').length} published ·{' '}
                 {videos.filter((v) => v.featuredOnHomepage).length} featured (max 4 on homepage · 9:16 portrait default)
               </p>
             </div>
 
-            <div className="hidden md:grid md:grid-cols-12 gap-3 items-center bg-[#d4f3f1] px-4 py-2.5 rounded-[8px] text-[11px] font-bold uppercase text-[#11656b]">
+            <div className="hidden md:grid md:grid-cols-12 gap-3 items-center bg-[#dde9f8] px-4 py-2.5 rounded-[8px] text-[11px] font-bold uppercase text-[#042d65]">
               <span className="col-span-5">THUMBNAIL &amp; TITLE</span>
               <span className="col-span-1 text-center">ORDER</span>
               <span className="col-span-2">HOMEPAGE</span>
@@ -1816,13 +1834,13 @@ export const SettingsPage: React.FC = () => {
               <span className="col-span-2 text-right">EDIT</span>
             </div>
 
-            <div className="divide-y divide-[#d6e7e6] dark:divide-slate-800">
+            <div className="divide-y divide-[#d5e1f0] dark:divide-slate-800">
               {videos.map((video, idx) => {
                 const isPublished = video.status === 'published';
                 return (
                   <div
                     key={video.id}
-                    className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center py-3 px-2 rounded-[8px] hover:bg-[#effbfa]/70 transition"
+                    className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center py-3 px-2 rounded-[8px] hover:bg-[#f4f7fc]/70 transition"
                   >
                     <div className="md:col-span-5 flex items-center gap-3.5 min-w-0">
                       <div className="w-14 shrink-0">
@@ -1836,17 +1854,17 @@ export const SettingsPage: React.FC = () => {
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[14px] font-semibold text-[#14383b] dark:text-white truncate">
+                        <p className="text-[14px] font-semibold text-[#071e40] dark:text-white truncate">
                           {video.title}
                         </p>
-                        <p className="text-[12px] text-[#48686b]">
+                        <p className="text-[12px] text-[#435878]">
                           {video.duration} · {video.orientation === 'landscape' ? 'Landscape (16:9)' : 'Portrait (9:16)'}
                         </p>
                       </div>
                     </div>
 
                     <div className="md:col-span-1 flex items-center justify-start md:justify-center gap-1">
-                      <span className="text-[13px] font-semibold text-[#14383b] font-mono">
+                      <span className="text-[13px] font-semibold text-[#071e40] font-mono">
                         {String(video.order).padStart(2, '0')}
                       </span>
                       {isReorderingVideos && (
@@ -1859,7 +1877,7 @@ export const SettingsPage: React.FC = () => {
                               [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
                               setVideos(db.saveVideos(copy, role));
                             }}
-                            className="p-0.5 text-[#11656b] disabled:opacity-30 cursor-pointer"
+                            className="p-0.5 text-[#042d65] disabled:opacity-30 cursor-pointer"
                             aria-label="Move up"
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
@@ -1872,7 +1890,7 @@ export const SettingsPage: React.FC = () => {
                               [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
                               setVideos(db.saveVideos(copy, role));
                             }}
-                            className="p-0.5 text-[#11656b] disabled:opacity-30 cursor-pointer"
+                            className="p-0.5 text-[#042d65] disabled:opacity-30 cursor-pointer"
                             aria-label="Move down"
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
@@ -1898,8 +1916,8 @@ export const SettingsPage: React.FC = () => {
                         }}
                         className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
                           video.featuredOnHomepage
-                            ? 'bg-[#9adfda] text-[#14383b]'
-                            : 'bg-[#effbfa] text-[#48686b] border border-[#d6e7e6]'
+                            ? 'bg-[#b7cef2] text-[#071e40]'
+                            : 'bg-[#f4f7fc] text-[#435878] border border-[#d5e1f0]'
                         }`}
                       >
                         {video.featuredOnHomepage ? 'Featured' : 'Not featured'}
@@ -1920,8 +1938,8 @@ export const SettingsPage: React.FC = () => {
                         }}
                         className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
                           isPublished
-                            ? 'bg-[#d4f3f1] text-[#11656b]'
-                            : 'bg-[#effbfa] text-[#48686b] border border-[#d6e7e6]'
+                            ? 'bg-[#dde9f8] text-[#042d65]'
+                            : 'bg-[#f4f7fc] text-[#435878] border border-[#d5e1f0]'
                         }`}
                       >
                         {isPublished ? '✓ Published' : 'Draft'}
@@ -1947,7 +1965,7 @@ export const SettingsPage: React.FC = () => {
                           });
                           setIsVideoModalOpen(true);
                         }}
-                        className="px-3.5 py-1.5 rounded-[8px] bg-white border border-[#d6e7e6] text-[#11656b] text-[12px] font-semibold hover:bg-[#effbfa] cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-[8px] bg-white border border-[#d5e1f0] text-[#042d65] text-[12px] font-semibold hover:bg-[#f4f7fc] cursor-pointer"
                       >
                         Edit
                       </button>
@@ -1996,7 +2014,7 @@ export const SettingsPage: React.FC = () => {
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Video title *</label>
+                  <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Video title *</label>
                   <input
                     type="text"
                     required
@@ -2006,7 +2024,7 @@ export const SettingsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Duration *</label>
+                  <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Duration *</label>
                   <input
                     type="text"
                     required
@@ -2020,7 +2038,7 @@ export const SettingsPage: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Format / Aspect ratio</label>
+                  <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Format / Aspect ratio</label>
                   <select
                     value={videoForm.orientation}
                     onChange={(e) =>
@@ -2033,7 +2051,7 @@ export const SettingsPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Publication status</label>
+                  <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Publication status</label>
                   <select
                     value={videoForm.status}
                     onChange={(e) =>
@@ -2048,12 +2066,12 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
                   Upload Video File (Phone / Computer — no URL needed)
                 </label>
-                <div className="p-3.5 rounded-[10px] border border-dashed border-[#7fd2cc] bg-[#effbfa] space-y-2">
+                <div className="p-3.5 rounded-[10px] border border-dashed border-[#9bbbe9] bg-[#f4f7fc] space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] bg-[#11656b] hover:bg-[#0d5257] text-white text-[12px] font-semibold cursor-pointer">
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] bg-[#042d65] hover:bg-[#032350] text-white text-[12px] font-semibold cursor-pointer">
                       <Upload className="w-3.5 h-3.5" />
                       <span>{isUploadingVideo ? 'Uploading video...' : 'Choose MP4 / MOV / WebM'}</span>
                       <input
@@ -2160,12 +2178,12 @@ export const SettingsPage: React.FC = () => {
                         }}
                       />
                     </label>
-                    <span className="text-[11px] text-[#48686b]">
+                    <span className="text-[11px] text-[#435878]">
                       Auto-detects duration, 9:16/16:9 &amp; thumbnail
                     </span>
                   </div>
                   {uploadStatusMsg && (
-                    <p className="text-[11px] font-semibold text-[#11656b]">{uploadStatusMsg}</p>
+                    <p className="text-[11px] font-semibold text-[#042d65]">{uploadStatusMsg}</p>
                   )}
                   {videoError && (
                     <p className="text-[11px] font-semibold text-[#9d3439]">{videoError}</p>
@@ -2174,7 +2192,7 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">
+                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
                   Video File / MP4 / YouTube URL (auto-filled on upload)
                 </label>
                 <input
@@ -2188,10 +2206,10 @@ export const SettingsPage: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <label className="block text-[12px] font-semibold text-[#14383b]">
+                  <label className="block text-[12px] font-semibold text-[#071e40]">
                     Custom Poster Image URL (optional)
                   </label>
-                  <label className="text-[11px] font-semibold text-[#11656b] hover:underline cursor-pointer">
+                  <label className="text-[11px] font-semibold text-[#042d65] hover:underline cursor-pointer">
                     <span>{isUploadingPoster ? 'Uploading...' : 'Upload Poster Image'}</span>
                     <input
                       type="file"
@@ -2228,7 +2246,7 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Description</label>
+                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Description</label>
                 <input
                   type="text"
                   value={videoForm.description}
@@ -2237,12 +2255,12 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 text-[13px] font-medium text-[#14383b] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-[13px] font-medium text-[#071e40] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={videoForm.featuredOnHomepage}
                   onChange={(e) => setVideoForm({ ...videoForm, featuredOnHomepage: e.target.checked })}
-                  className="accent-[#11656b]"
+                  className="accent-[#042d65]"
                 />
                 <span>Feature on homepage (“Watch our driving lessons”)</span>
               </label>
@@ -2252,10 +2270,16 @@ export const SettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      if (window.confirm(`Remove "${editingVideo.title}" from Video Gallery?`)) {
-                        setVideos(db.deleteVideoItem(editingVideo.id, role));
-                        setIsVideoModalOpen(false);
-                      }
+                      const target = editingVideo;
+                      setConfirmAction({
+                        title: 'Delete Video',
+                        message: `Remove "${target.title}" from Video Gallery?`,
+                        confirmLabel: 'Delete Video',
+                        onConfirm: () => {
+                          setVideos(db.deleteVideoItem(target.id, role));
+                          setIsVideoModalOpen(false);
+                        },
+                      });
                     }}
                     className="text-[12px] font-semibold text-[#9d3439] hover:underline cursor-pointer"
                   >
@@ -2268,13 +2292,13 @@ export const SettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsVideoModalOpen(false)}
-                    className="px-4 py-2 rounded-[8px] border border-[#d6e7e6] text-[12px] font-semibold text-[#48686b] cursor-pointer"
+                    className="px-4 py-2 rounded-[8px] border border-[#d5e1f0] text-[12px] font-semibold text-[#435878] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-[8px] bg-[#11656b] hover:bg-[#0d5257] text-white text-[12px] font-semibold cursor-pointer"
+                    className="px-4 py-2 rounded-[8px] bg-[#042d65] hover:bg-[#032350] text-white text-[12px] font-semibold cursor-pointer"
                   >
                     Save video
                   </button>
@@ -2427,6 +2451,17 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
       </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          confirmAction?.onConfirm();
+        }}
+        title={confirmAction?.title || 'Confirm Action'}
+        message={confirmAction?.message || ''}
+        confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
+      />
     </div>
   );
 };

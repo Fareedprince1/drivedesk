@@ -24,6 +24,7 @@ import {
 } from '../../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { useAuth } from '../../context/AuthContext';
 
 /**
@@ -74,18 +75,10 @@ export const VehiclesPage: React.FC = () => {
   const vehicles = useMemo(() => db.getVehicles(), [dataVersion]);
   const instructors = useMemo(() => db.getInstructors(), [dataVersion]);
 
+  const [confirmDeleteVeh, setConfirmDeleteVeh] = useState<{ id: string; reg: string } | null>(null);
+
   const handleDeleteVehicle = (vehicleId: string, reg: string) => {
-    if (
-      window.confirm(
-        `Are you sure you want to remove vehicle "${reg}"? This will unassign it from any instructor.`
-      )
-    ) {
-      db.deleteVehicle(vehicleId, role);
-      setDataVersion((v) => v + 1);
-      if (selectedVehicleId === vehicleId) {
-        setSelectedVehicleId('');
-      }
-    }
+    setConfirmDeleteVeh({ id: vehicleId, reg });
   };
 
   const selectedVehicle = useMemo(() => {
@@ -727,6 +720,26 @@ export const VehiclesPage: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteVeh)}
+        onClose={() => setConfirmDeleteVeh(null)}
+        onConfirm={() => {
+          if (!confirmDeleteVeh) return;
+          db.deleteVehicle(confirmDeleteVeh.id, role);
+          setDataVersion((v) => v + 1);
+          if (selectedVehicleId === confirmDeleteVeh.id) {
+            setSelectedVehicleId('');
+          }
+        }}
+        title="Remove Vehicle"
+        message={
+          confirmDeleteVeh
+            ? `Are you sure you want to remove vehicle "${confirmDeleteVeh.reg}"? This will unassign it from any instructor.`
+            : ''
+        }
+        confirmLabel="Remove Vehicle"
+      />
     </div>
   );
 };

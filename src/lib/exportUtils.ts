@@ -7,12 +7,13 @@
  */
 function escapeCSVCell(val: string | number | null | undefined): string {
   if (val === null || val === undefined) return '""';
-  const str = String(val);
-  // If string contains comma, quote, or newline, escape double quotes and wrap in quotes
-  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-    return `"${str.replace(/"/g, '""')}"`;
+  let str = String(val);
+  // Neutralize Excel / Google Sheets CSV formula injection (=, +, -, @, tab, CR)
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
   }
-  return `"${str}"`;
+  // Always escape internal quotes and wrap in double quotes
+  return `"${str.replace(/"/g, '""')}"`;
 }
 
 /**

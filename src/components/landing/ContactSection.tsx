@@ -233,18 +233,18 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
   };
 
   return (
-    <section id="contact" className="bg-[#11656b] text-white scroll-mt-16">
+    <section id="contact" className="bg-[#042d65] text-white scroll-mt-16">
       <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-14 flex flex-col gap-8">
         {/* Top CTA Banner */}
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 lg:gap-20">
           <div className="flex-1 flex flex-col gap-3">
-            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#d4f3f1]">
+            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#dde9f8]">
               READY WHEN YOU ARE
             </p>
             <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.25] text-white">
               Your next turn starts here.
             </h2>
-            <p className="text-[16px] leading-[1.45] text-[#d4f3f1]">
+            <p className="text-[16px] leading-[1.45] text-[#dde9f8]">
               Questions about courses, fees or renewal? Talk directly to GEM.
             </p>
           </div>
@@ -266,33 +266,33 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 Enquire on WhatsApp
               </Button>
             </a>
-            <p className="text-[12px] text-[#d4f3f1]">
+            <p className="text-[12px] text-[#dde9f8]">
               No login. No obligation to enrol.
             </p>
           </div>
         </div>
 
         {/* Public Enquiry Form Card (node 13:11101) */}
-        <div className="bg-[#effbfa] text-[#14383b] rounded-[16px] p-6 border border-[#d6e7e6] flex flex-col gap-4">
+        <div className="bg-[#f4f7fc] text-[#071e40] rounded-[16px] p-6 border border-[#d5e1f0] flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold tracking-[1.2px] uppercase text-[#11656b]">
+              <p className="text-[11px] font-bold tracking-[1.2px] uppercase text-[#042d65]">
                 {serviceType === 'licence_renewal' ? 'ASK GEM ABOUT LICENCE RENEWAL' : 'ASK GEM ABOUT TRAINING'}
               </p>
-              <h3 className="text-[22px] sm:text-[26px] font-bold text-[#14383b] mt-1">
+              <h3 className="text-[22px] sm:text-[26px] font-bold text-[#071e40] mt-1">
                 Tell us what you’re looking for
               </h3>
             </div>
 
             {!isSubmitted && (
-              <div className="inline-flex rounded-[10px] bg-white border border-[#d6e7e6] p-1 self-start">
+              <div className="inline-flex rounded-[10px] bg-white border border-[#d5e1f0] p-1 self-start">
                 <button
                   type="button"
                   onClick={() => handleSwitchService('training')}
                   className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-semibold transition cursor-pointer ${
                     serviceType === 'training'
-                      ? 'bg-[#11656b] text-white'
-                      : 'text-[#48686b] hover:text-[#14383b]'
+                      ? 'bg-[#042d65] text-white'
+                      : 'text-[#435878] hover:text-[#071e40]'
                   }`}
                 >
                   Driving Training
@@ -302,8 +302,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   onClick={() => handleSwitchService('licence_renewal')}
                   className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-semibold transition cursor-pointer ${
                     serviceType === 'licence_renewal'
-                      ? 'bg-[#11656b] text-white'
-                      : 'text-[#48686b] hover:text-[#14383b]'
+                      ? 'bg-[#042d65] text-white'
+                      : 'text-[#435878] hover:text-[#071e40]'
                   }`}
                 >
                   Licence Renewal
@@ -313,16 +313,16 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
           </div>
 
           {isSubmitted ? (
-            <div className="bg-white border border-[#d6e7e6] rounded-[12px] p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="bg-white border border-[#d5e1f0] rounded-[12px] p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#d4f3f1] text-[#11656b] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-[#dde9f8] text-[#042d65] flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-[16px] font-semibold text-[#14383b]">
+                  <h4 className="text-[16px] font-semibold text-[#071e40]">
                     Enquiry saved for {submittedInfo?.course}
                   </h4>
-                  <p className="text-[13px] text-[#48686b] mt-0.5">
+                  <p className="text-[13px] text-[#435878] mt-0.5">
                     {submittedInfo?.name} ({submittedInfo?.phone})
                     {submittedInfo?.offerTitle ? ` • Offer: ${submittedInfo.offerTitle}` : ''}
                   </p>
@@ -351,7 +351,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {/* Name */}
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="name" className="text-[12px] font-semibold text-[#14383b]">
+                  <label htmlFor="name" className="text-[12px] font-semibold text-[#071e40]">
                     Name
                   </label>
                   <input
@@ -375,7 +375,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
 
                 {/* Phone */}
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="phone" className="text-[12px] font-semibold text-[#14383b]">
+                  <label htmlFor="phone" className="text-[12px] font-semibold text-[#071e40]">
                     Phone
                   </label>
                   <input
@@ -402,10 +402,10 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 {serviceType === 'licence_renewal' ? (
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
-                      <label htmlFor="licenceExpiryDate" className="text-[12px] font-semibold text-[#14383b]">
+                      <label htmlFor="licenceExpiryDate" className="text-[12px] font-semibold text-[#071e40]">
                         Licence expiry date
                       </label>
-                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#48686b] cursor-pointer">
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#435878] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={formData.expiryUnknown}
@@ -416,7 +416,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                               licenceExpiryDate: e.target.checked ? '' : formData.licenceExpiryDate,
                             })
                           }
-                          className="accent-[#11656b]"
+                          className="accent-[#042d65]"
                         />
                         Unknown
                       </label>
@@ -435,7 +435,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   </div>
                 ) : (
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="course" className="text-[12px] font-semibold text-[#14383b]">
+                    <label htmlFor="course" className="text-[12px] font-semibold text-[#071e40]">
                       Package
                     </label>
                     <select
@@ -458,7 +458,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
               {serviceType === 'training' && eligibleOffers.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="offer" className="text-[12px] font-semibold text-[#14383b]">
+                    <label htmlFor="offer" className="text-[12px] font-semibold text-[#071e40]">
                       Offer (optional)
                     </label>
                     <select
@@ -483,7 +483,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="message" className="text-[12px] font-semibold text-[#14383b]">
+                    <label htmlFor="message" className="text-[12px] font-semibold text-[#071e40]">
                       Preferred timings or notes (optional)
                     </label>
                     <input
@@ -503,7 +503,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 <Button type="submit" variant="primary" disabled={isSubmitting}>
                   {isSubmitting ? 'Opening WhatsApp...' : 'Continue on WhatsApp'}
                 </Button>
-                <p className="text-[12px] text-[#48686b]">
+                <p className="text-[12px] text-[#435878]">
                   WhatsApp opens a draft message. Review it and add your details before sending.
                 </p>
               </div>

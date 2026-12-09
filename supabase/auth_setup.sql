@@ -14,7 +14,7 @@ CREATE POLICY "Users can read own role" ON public.user_roles
 -- Allow authenticated users to insert their own initial role
 DROP POLICY IF EXISTS "Users can insert own role" ON public.user_roles;
 CREATE POLICY "Users can insert own role" ON public.user_roles
-    FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+    FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id AND role = 'staff');
 
 -- Allow admins to view all roles
 DROP POLICY IF EXISTS "Admins can view all roles" ON public.user_roles;
@@ -42,7 +42,8 @@ BEGIN
     IF user_count = 0 THEN
         assigned_role := 'admin';
     ELSE
-        assigned_role := COALESCE(new.raw_user_meta_data->>'role', 'staff');
+        -- Never grant 'admin' directly from client-provided registration metadata
+        assigned_role := 'staff';
     END IF;
 
     INSERT INTO public.user_roles (user_id, role)

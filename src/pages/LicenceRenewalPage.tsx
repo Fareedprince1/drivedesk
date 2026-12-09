@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, CheckCircle2, AlertCircle, Check } from 'lucide-react';
 import { BrandLockup } from '../components/common/BrandLockup';
 import { Button } from '../components/common/Button';
@@ -11,6 +11,9 @@ import { LANDING_DATA } from '../data/landingData';
  * and `GEM • Renewal enquiry received / Desktop` (nodes 28:36192 & 28:1396).
  */
 export const LicenceRenewalPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const urlSource = searchParams.get('source');
+  const urlCampaign = searchParams.get('campaign');
   const config = db.getLandingConfig();
   const phone = config?.phone || LANDING_DATA.schoolInfo.phone;
   const whatsappNumber = config?.whatsappNumber || LANDING_DATA.schoolInfo.whatsappNumber;
@@ -45,7 +48,8 @@ export const LicenceRenewalPage: React.FC = () => {
       package_id: null,
       licence_expiry_date: !expiryUnknown && expiryDate ? expiryDate : null,
       expiry_unknown: expiryUnknown || !expiryDate,
-      source: 'direct',
+      source: urlSource?.trim() ? urlSource.trim().toLowerCase() : 'direct',
+      campaign: urlCampaign?.trim() || null,
       message: notes.trim() || undefined,
     });
 
@@ -66,21 +70,21 @@ export const LicenceRenewalPage: React.FC = () => {
   )}`;
 
   return (
-    <div className="min-h-screen bg-[#effbfa] text-[#14383b] flex flex-col">
+    <div className="min-h-screen bg-[#f4f7fc] text-[#071e40] flex flex-col">
       {/* Public Navigation (node 28:36193) */}
-      <header className="bg-[#d4f3f1] border-b border-[#bde7e4] sticky top-0 z-40">
+      <header className="bg-[#dde9f8] border-b border-[#c6daf6] sticky top-0 z-40">
         <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-[18px] flex items-center justify-between gap-4">
           <Link to="/">
             <BrandLockup />
           </Link>
           <nav className="flex items-center gap-5 sm:gap-6 text-[13px] sm:text-[14px]">
-            <Link to="/" className="font-semibold text-[#14383b] hover:text-[#11656b]">
+            <Link to="/" className="font-semibold text-[#071e40] hover:text-[#042d65]">
               Home
             </Link>
-            <Link to="/videos" className="font-semibold text-[#14383b] hover:text-[#11656b]">
+            <Link to="/videos" className="font-semibold text-[#071e40] hover:text-[#042d65]">
               Videos
             </Link>
-            <span className="font-bold text-[#11656b]">Licence Renewal</span>
+            <span className="font-bold text-[#042d65]">Licence Renewal</span>
           </nav>
         </div>
       </header>
@@ -88,30 +92,30 @@ export const LicenceRenewalPage: React.FC = () => {
       {/* Main Content */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-10 lg:px-[120px] py-10 lg:py-12 flex flex-col gap-7">
         <div className="flex flex-col gap-2 max-w-2xl">
-          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#042d65]">
             PUBLIC SERVICE  /  NO LOGIN NEEDED
           </p>
-          <h1 className="text-[34px] sm:text-[50px] font-bold leading-[1.15] text-[#14383b]">
+          <h1 className="text-[34px] sm:text-[50px] font-bold leading-[1.15] text-[#071e40]">
             Licence renewal assistance
           </h1>
-          <p className="text-[16px] text-[#48686b] leading-[1.45]">
+          <p className="text-[16px] text-[#435878] leading-[1.45]">
             Send a short request to GEM. You don’t need to enrol in driving lessons.
           </p>
         </div>
 
         <div className="flex flex-col lg:flex-row items-start gap-8">
           {/* Left Form / Received Card */}
-          <div className="flex-1 w-full bg-white border border-[#d6e7e6] rounded-[14px] p-6 sm:p-7">
+          <div className="flex-1 w-full bg-white border border-[#d5e1f0] rounded-[14px] p-6 sm:p-7">
             {submitted ? (
               <div className="flex flex-col gap-4 items-start">
-                <div className="w-12 h-12 rounded-full bg-[#d4f3f1] text-[#11656b] flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-[#dde9f8] text-[#042d65] flex items-center justify-center">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h2 className="text-[22px] font-semibold text-[#14383b]">
+                <h2 className="text-[22px] font-semibold text-[#071e40]">
                   Renewal enquiry received
                 </h2>
-                <p className="text-[14px] text-[#48686b] leading-[1.45]">
-                  Thank you, <strong className="text-[#14383b]">{submitted.name}</strong> ({submitted.phone} ·{' '}
+                <p className="text-[14px] text-[#435878] leading-[1.45]">
+                  Thank you, <strong className="text-[#071e40]">{submitted.name}</strong> ({submitted.phone} ·{' '}
                   {submitted.expiryLabel}). Our team will call you about required documents and next steps.
                 </p>
                 <div className="flex flex-wrap gap-3 pt-1">
@@ -125,7 +129,7 @@ export const LicenceRenewalPage: React.FC = () => {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-                <h2 className="text-[22px] font-semibold text-[#14383b]">Your details</h2>
+                <h2 className="text-[22px] font-semibold text-[#071e40]">Your details</h2>
 
                 {error && (
                   <div className="p-3 rounded-[8px] bg-[#fde9e8] border border-[#f4c7c5] text-[12px] text-[#9d3439] flex items-center gap-2">
@@ -136,7 +140,7 @@ export const LicenceRenewalPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="renewal-name" className="text-[12px] font-semibold text-[#14383b]">
+                    <label htmlFor="renewal-name" className="text-[12px] font-semibold text-[#071e40]">
                       Full name
                     </label>
                     <input
@@ -149,7 +153,7 @@ export const LicenceRenewalPage: React.FC = () => {
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="renewal-phone" className="text-[12px] font-semibold text-[#14383b]">
+                    <label htmlFor="renewal-phone" className="text-[12px] font-semibold text-[#071e40]">
                       Mobile number
                     </label>
                     <input
@@ -164,7 +168,7 @@ export const LicenceRenewalPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="renewal-expiry" className="text-[12px] font-semibold text-[#14383b]">
+                  <label htmlFor="renewal-expiry" className="text-[12px] font-semibold text-[#071e40]">
                     Current licence expiry date (if known)
                   </label>
                   <input
@@ -189,15 +193,15 @@ export const LicenceRenewalPage: React.FC = () => {
                   }}
                   className={`flex items-center gap-2.5 p-2.5 rounded-[8px] border text-left transition cursor-pointer ${
                     expiryUnknown
-                      ? 'bg-[#9adfda] border-[#7fd2cc] text-[#14383b]'
-                      : 'bg-[#effbfa] border-[#d6e7e6] text-[#14383b]'
+                      ? 'bg-[#b7cef2] border-[#9bbbe9] text-[#071e40]'
+                      : 'bg-[#f4f7fc] border-[#d5e1f0] text-[#071e40]'
                   }`}
                 >
                   <span
                     className={`w-[22px] h-[22px] rounded-[5px] flex items-center justify-center border shrink-0 ${
                       expiryUnknown
-                        ? 'bg-[#11656b] border-[#11656b] text-white'
-                        : 'bg-white border-[#d6e7e6]'
+                        ? 'bg-[#042d65] border-[#042d65] text-white'
+                        : 'bg-white border-[#d5e1f0]'
                     }`}
                   >
                     {expiryUnknown && <Check className="w-3.5 h-3.5" />}
@@ -206,7 +210,7 @@ export const LicenceRenewalPage: React.FC = () => {
                 </button>
 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="renewal-notes" className="text-[12px] font-semibold text-[#14383b]">
+                  <label htmlFor="renewal-notes" className="text-[12px] font-semibold text-[#071e40]">
                     Notes (optional)
                   </label>
                   <input
@@ -232,12 +236,12 @@ export const LicenceRenewalPage: React.FC = () => {
           </div>
 
           {/* Right Info Panel (node 28:36217) */}
-          <aside className="w-full lg:w-[344px] shrink-0 bg-[#d4f3f1] border border-[#bde7e4] rounded-[12px] p-6 flex flex-col gap-3">
-            <h2 className="text-[19px] font-semibold text-[#14383b]">What happens next?</h2>
-            <p className="text-[14px] text-[#48686b] leading-[1.45]">
+          <aside className="w-full lg:w-[344px] shrink-0 bg-[#dde9f8] border border-[#c6daf6] rounded-[12px] p-6 flex flex-col gap-3">
+            <h2 className="text-[19px] font-semibold text-[#071e40]">What happens next?</h2>
+            <p className="text-[14px] text-[#435878] leading-[1.45]">
               The GEM team will call about documents and next steps. This form is only an enquiry; it does not renew your licence.
             </p>
-            <p className="text-[13px] font-semibold text-[#11656b]">
+            <p className="text-[13px] font-semibold text-[#042d65]">
               No training package or student login is required.
             </p>
           </aside>
@@ -245,14 +249,14 @@ export const LicenceRenewalPage: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#d4f3f1] border-t border-[#bde7e4]">
+      <footer className="bg-[#dde9f8] border-t border-[#c6daf6]">
         <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <BrandLockup compact />
           <div className="flex items-center gap-5">
-            <p className="text-[13px] text-[#48686b]">{serviceArea}</p>
+            <p className="text-[13px] text-[#435878]">{serviceArea}</p>
             <Link
               to="/login"
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-[#48686b] hover:text-[#11656b]"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-[#435878] hover:text-[#042d65]"
             >
               <span>Staff Login</span>
               <ArrowUpRight className="w-3.5 h-3.5" />

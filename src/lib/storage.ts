@@ -1228,7 +1228,10 @@ class DriveDeskStorage {
     }
   }
 
-  async clearAllDataAsync(): Promise<void> {
+  async clearAllDataAsync(role: UserRole = 'admin'): Promise<void> {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can reset operational data.');
+    }
     this.ensureInitialized(true, true);
 
     if (supabase) {
@@ -1253,6 +1256,12 @@ class DriveDeskStorage {
           await purgeTable('candidates');
           await purgeTable('expenses');
           await purgeTable('enquiries');
+          // Also remove unowned public enquiries (admin_id IS NULL) created from landing page
+          try {
+            await supabase!.from('enquiries').delete().is('admin_id', null);
+          } catch (e) {
+            console.warn('Failed to purge public enquiries:', e);
+          }
         }
       } catch (err) {
         console.warn('Error purging cloud database:', err);
@@ -1494,7 +1503,11 @@ class DriveDeskStorage {
   }
 
   saveVideos(videos: SchoolVideoItem[], role: UserRole = 'admin'): SchoolVideoItem[] {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can update the video gallery.');
+    }
     const now = new Date().toISOString();
+    let featuredSeen = 0;
     const normalized = videos
       .map((v, idx) => ({
         ...v,
@@ -1503,7 +1516,18 @@ class DriveDeskStorage {
         created_at: v.created_at || now,
         updated_at: now,
       }))
-      .sort((a, b) => a.order - b.order);
+      .sort((a, b) => a.order - b.order)
+      .map((v) => {
+        // Enforce maximum 4 featured videos on the homepage at the storage layer
+        if (v.status === 'published' && v.featuredOnHomepage) {
+          if (featuredSeen < 4) {
+            featuredSeen += 1;
+            return v;
+          }
+          return { ...v, featuredOnHomepage: false };
+        }
+        return v;
+      });
     this.set(STORAGE_KEYS.VIDEOS, normalized);
     this.logActivity(
       'UPDATE',
@@ -1529,6 +1553,9 @@ class DriveDeskStorage {
   }
 
   deleteVideoItem(id: string, role: UserRole = 'admin'): SchoolVideoItem[] {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can delete videos.');
+    }
     const remaining = this.getVideos(false).filter((v) => v.id !== id);
     const saved = this.saveVideos(remaining, role);
     if (supabase) {
@@ -1662,6 +1689,9 @@ class DriveDeskStorage {
     updates: Partial<LandingOfferConfig>,
     role: UserRole = 'admin'
   ): LandingOfferConfig {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can modify landing page offers.');
+    }
     const list = this.getOffers(false);
     const idx = list.findIndex((o) => o.id === id);
     if (idx === -1) throw new Error('Offer not found');
@@ -1819,7 +1849,7 @@ class DriveDeskStorage {
   public async syncPublicCatalogFromCloud(): Promise<void> {
     if (!supabase) return;
     try {
-      const [pkgRes, offerRes, videoRes] = await Promise.all([
+      const [pkgRes, offerQuery, videoQuery] = await Promise.all([
         supabase
           .from('packages')
           .select('*')
@@ -1829,12 +1859,12 @@ class DriveDeskStorage {
           .from('offers')
           .select('*')
           .eq('status', 'published')
-          .then((r) => r?.data || [], () => []),
+          .then((r) => ({ ok: !r?.error, data: r?.data || [] }), () => ({ ok: false, data: [] })),
         supabase
           .from('school_videos')
           .select('*')
           .eq('status', 'published')
-          .then((r) => r?.data || [], () => []),
+          .then((r) => ({ ok: !r?.error, data: r?.data || [] }), () => ({ ok: false, data: [] })),
       ]);
 
       let changed = false;
@@ -1881,10 +1911,10 @@ class DriveDeskStorage {
         }
       }
 
-      if (Array.isArray(offerRes) && offerRes.length > 0) {
+      if (offerQuery.ok) {
         const localOffers = this.getOffers(false);
         const dedupedOffers = new Map<string, LandingOfferConfig>();
-        for (const raw of offerRes as any[]) {
+        for (const raw of offerQuery.data as any[]) {
           const slugKey = String(raw.slug || raw.id || '').toLowerCase();
           const prev = dedupedOffers.get(slugKey);
           const curTs = raw.updated_at ? new Date(raw.updated_at).getTime() : 0;
@@ -1893,22 +1923,48 @@ class DriveDeskStorage {
             dedupedOffers.set(slugKey, raw as LandingOfferConfig);
           }
         }
-        const mergedOffers = this.mergeByTimestamp<LandingOfferConfig>(
-          Array.from(dedupedOffers.values()),
-          localOffers
-        );
-        this.set(STORAGE_KEYS.OFFERS, mergedOffers);
-        changed = true;
+        if (!this.activeUserId) {
+          // Public visitor view: treat cloud published offers as authoritative so unpublished offers never linger
+          const publishedIds = new Set(Array.from(dedupedOffers.values()).map((o) => o.id));
+          const updatedLocal = localOffers.map((local) => {
+            const cloudMatch =
+              dedupedOffers.get(String(local.slug || local.id || '').toLowerCase()) ||
+              Array.from(dedupedOffers.values()).find((o) => o.id === local.id);
+            if (cloudMatch) return cloudMatch;
+            return publishedIds.has(local.id) ? local : { ...local, status: 'draft' as const };
+          });
+          // Append any published cloud offers missing locally
+          for (const cloudOffer of dedupedOffers.values()) {
+            if (!updatedLocal.some((o) => o.id === cloudOffer.id)) {
+              updatedLocal.push(cloudOffer);
+            }
+          }
+          this.set(STORAGE_KEYS.OFFERS, updatedLocal);
+          changed = true;
+        } else if (dedupedOffers.size > 0) {
+          const mergedOffers = this.mergeByTimestamp<LandingOfferConfig>(
+            Array.from(dedupedOffers.values()),
+            localOffers
+          );
+          this.set(STORAGE_KEYS.OFFERS, mergedOffers);
+          changed = true;
+        }
       }
 
-      if (Array.isArray(videoRes) && videoRes.length > 0) {
-        const mappedCloudVideos = (videoRes as any[]).map((row) => this.mapCloudRowToVideo(row));
-        const mergedVideos = this.mergeByTimestamp<SchoolVideoItem>(
-          mappedCloudVideos,
-          this.getVideos(false)
-        ).sort((a, b) => a.order - b.order);
-        this.set(STORAGE_KEYS.VIDEOS, mergedVideos);
-        changed = true;
+      if (videoQuery.ok) {
+        const mappedCloudVideos = (videoQuery.data as any[]).map((row) => this.mapCloudRowToVideo(row));
+        if (!this.activeUserId) {
+          // Public visitor view: authoritative replacement so deleted or unpublished videos disappear immediately
+          this.set(STORAGE_KEYS.VIDEOS, mappedCloudVideos.sort((a, b) => a.order - b.order));
+          changed = true;
+        } else if (mappedCloudVideos.length > 0) {
+          const mergedVideos = this.mergeByTimestamp<SchoolVideoItem>(
+            mappedCloudVideos,
+            this.getVideos(false)
+          ).sort((a, b) => a.order - b.order);
+          this.set(STORAGE_KEYS.VIDEOS, mergedVideos);
+          changed = true;
+        }
       }
 
       if (changed && typeof window !== 'undefined') {
@@ -2350,6 +2406,9 @@ class DriveDeskStorage {
   }
 
   deletePackage(id: string, role: UserRole = 'admin'): void {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can delete training packages.');
+    }
     const packages = this.getPackages();
     const idx = packages.findIndex((p) => p.id === id);
     const old = idx !== -1 ? packages[idx] : undefined;
@@ -3529,6 +3588,9 @@ class DriveDeskStorage {
     enrollmentIdB: string,
     role: UserRole = 'admin'
   ): { enrollmentA: Enrollment; enrollmentB: Enrollment } {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can confirm and apply friend/family enrolment pairing discounts.');
+    }
     if (enrollmentIdA === enrollmentIdB) {
       throw new Error('Cannot link an enrolment to itself.');
     }
@@ -3543,6 +3605,12 @@ class DriveDeskStorage {
     const enrB = list[idxB];
     if (enrA.status === 'cancelled' || enrB.status === 'cancelled') {
       throw new Error('Cannot confirm friend pairing with a cancelled enrolment.');
+    }
+    if (enrA.linked_enrollment_id && enrA.linked_enrollment_id !== enrB.id) {
+      throw new Error('First enrolment is already paired with another learner.');
+    }
+    if (enrB.linked_enrollment_id && enrB.linked_enrollment_id !== enrA.id) {
+      throw new Error('Second enrolment is already paired with another learner.');
     }
 
     const now = new Date().toISOString();
@@ -3753,8 +3821,17 @@ class DriveDeskStorage {
     },
     role: UserRole = 'admin'
   ): Payment {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can record fee payments.');
+    }
     if (data.amount <= 0) {
       throw new Error('Payment amount must be greater than zero');
+    }
+    const stats = this.calculateEnrollmentStats(data.enrollment_id);
+    if (stats && data.amount > stats.balance) {
+      throw new Error(
+        `Payment of ₹${data.amount} exceeds the remaining fee balance of ₹${stats.balance}.`
+      );
     }
 
     const receiptNumber = this.getNextReceiptNumber();
@@ -3797,9 +3874,15 @@ class DriveDeskStorage {
     reason: string,
     role: UserRole = 'admin'
   ): Payment {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can reverse recorded payments.');
+    }
     const original = this.getPaymentById(originalPaymentId);
     if (!original) throw new Error('Original payment not found');
     if (original.is_reversal) throw new Error('Cannot reverse a reversal entry');
+    if (this.getPayments().some((p) => p.reverses_payment_id === originalPaymentId)) {
+      throw new Error('This payment has already been reversed.');
+    }
 
     const receiptNumber = `${original.receipt_number}-REV`;
     const reversalPayment: Payment = {
@@ -4091,9 +4174,27 @@ class DriveDeskStorage {
     candidate_id: string;
     appointment_date: string;
     start_time: string;
+    end_time?: string;
     excludeAppointmentId?: string;
   }): { valid: boolean; reason?: string } {
-    const { instructor_id, vehicle_id, candidate_id, appointment_date, start_time, excludeAppointmentId } = params;
+    const {
+      instructor_id,
+      vehicle_id,
+      candidate_id,
+      appointment_date,
+      start_time,
+      end_time,
+      excludeAppointmentId,
+    } = params;
+
+    const toMinutes = (hhmm?: string): number | null => {
+      if (!hhmm || !/^\d{1,2}:\d{2}/.test(hhmm)) return null;
+      const [h, m] = hhmm.split(':').map(Number);
+      return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+    };
+
+    const reqStartMin = toMinutes(start_time);
+    const reqEndMin = toMinutes(end_time) ?? (reqStartMin !== null ? reqStartMin + 60 : null);
 
     // 1. Holiday check
     if (this.isHoliday(appointment_date)) {
@@ -4123,20 +4224,31 @@ class DriveDeskStorage {
       if (excludeAppointmentId && app.id === excludeAppointmentId) continue;
       if (!blockingStatuses.includes(app.status)) continue;
       if (app.appointment_date !== appointment_date) continue;
-      if (app.start_time !== start_time) continue;
+
+      const appStartMin = toMinutes(app.start_time);
+      const appEndMin = toMinutes(app.end_time) ?? (appStartMin !== null ? appStartMin + 60 : null);
+      const overlaps =
+        reqStartMin !== null &&
+        reqEndMin !== null &&
+        appStartMin !== null &&
+        appEndMin !== null
+          ? reqStartMin < appEndMin && appStartMin < reqEndMin
+          : app.start_time === start_time;
+
+      if (!overlaps) continue;
 
       if (app.instructor_id === instructor_id) {
         const inst = this.getInstructorById(instructor_id);
         return {
           valid: false,
-          reason: `Double-booking conflict: Instructor ${inst?.name || 'Selected instructor'} already has an appointment at ${start_time} on ${appointment_date}`,
+          reason: `Double-booking conflict: Instructor ${inst?.name || 'Selected instructor'} already has an appointment (${app.start_time}-${app.end_time || '?'}) overlapping ${start_time} on ${appointment_date}`,
         };
       }
 
       if (app.vehicle_id === vehicle_id) {
         return {
           valid: false,
-          reason: `Double-booking conflict: Vehicle ${vehicle?.registration_number || 'Selected vehicle'} is already booked at ${start_time} on ${appointment_date}`,
+          reason: `Double-booking conflict: Vehicle ${vehicle?.registration_number || 'Selected vehicle'} is already booked (${app.start_time}-${app.end_time || '?'}) overlapping ${start_time} on ${appointment_date}`,
         };
       }
 
@@ -4144,7 +4256,7 @@ class DriveDeskStorage {
         const cand = this.getCandidateById(candidate_id);
         return {
           valid: false,
-          reason: `Double-booking conflict: Candidate ${cand?.full_name || 'Candidate'} already has a scheduled class at ${start_time} on ${appointment_date}`,
+          reason: `Double-booking conflict: Candidate ${cand?.full_name || 'Candidate'} already has a scheduled class (${app.start_time}-${app.end_time || '?'}) overlapping ${start_time} on ${appointment_date}`,
         };
       }
     }
@@ -4162,6 +4274,7 @@ class DriveDeskStorage {
       candidate_id: data.candidate_id,
       appointment_date: data.appointment_date,
       start_time: data.start_time,
+      end_time: data.end_time,
     });
 
     if (!validation.valid) {
@@ -4252,6 +4365,8 @@ class DriveDeskStorage {
       candidate_id: original.candidate_id,
       appointment_date: newDate,
       start_time: newStartTime,
+      end_time: newEndTime,
+      excludeAppointmentId: original.id,
     });
 
     if (!validation.valid) {
@@ -4343,6 +4458,7 @@ class DriveDeskStorage {
       candidate_id: appointment.candidate_id,
       appointment_date: newDate,
       start_time: newStartTime,
+      end_time: newEndTime,
       excludeAppointmentId: appointment.id,
     });
     if (!validation.valid) {
@@ -4495,6 +4611,7 @@ class DriveDeskStorage {
       candidate_id: app.candidate_id,
       appointment_date: app.appointment_date,
       start_time: app.start_time,
+      end_time: app.end_time,
       excludeAppointmentId: app.id,
     });
 
@@ -4559,6 +4676,7 @@ class DriveDeskStorage {
         candidate_id: a.candidate_id,
         appointment_date: a.appointment_date,
         start_time: a.start_time,
+        end_time: a.end_time,
         excludeAppointmentId: a.id,
       });
 
@@ -4630,6 +4748,7 @@ class DriveDeskStorage {
         candidate_id: params.candidate_id,
         appointment_date: dateStr,
         start_time: params.start_time,
+        end_time: params.end_time,
       });
 
       if (validation.valid) {

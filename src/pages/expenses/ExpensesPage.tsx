@@ -19,6 +19,7 @@ import {
   PieChart,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatINR, getTodayIST } from '../../lib/formatters';
 import { exportToCSV } from '../../lib/exportUtils';
@@ -242,11 +243,10 @@ export const ExpensesPage: React.FC = () => {
     setDataVersion((v) => v + 1);
   };
 
+  const [confirmDeleteExpense, setConfirmDeleteExpense] = useState<{ id: string; amount: number } | null>(null);
+
   const handleDelete = (id: string, amount: number) => {
-    if (window.confirm(`Are you sure you want to delete this expense record of ${formatINR(amount)}?`)) {
-      db.deleteExpense(id, currentRole);
-      setDataVersion((v) => v + 1);
-    }
+    setConfirmDeleteExpense({ id, amount });
   };
 
   const handleExportCSV = () => {
@@ -819,6 +819,23 @@ export const ExpensesPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteExpense)}
+        onClose={() => setConfirmDeleteExpense(null)}
+        onConfirm={() => {
+          if (!confirmDeleteExpense) return;
+          db.deleteExpense(confirmDeleteExpense.id, currentRole);
+          setDataVersion((v) => v + 1);
+        }}
+        title="Delete Expense"
+        message={
+          confirmDeleteExpense
+            ? `Are you sure you want to delete this expense record of ${formatINR(confirmDeleteExpense.amount)}?`
+            : ''
+        }
+        confirmLabel="Delete Expense"
+      />
     </div>
   );
 };

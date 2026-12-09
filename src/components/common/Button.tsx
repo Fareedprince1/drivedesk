@@ -12,11 +12,11 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#11656b] text-white border border-transparent hover:bg-[#0d5257] active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-[#11656b]/40',
+    'bg-[#042d65] text-white border border-transparent hover:bg-[#032350] active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-[#042d65]/40',
   outline:
-    'bg-white text-[#11656b] border border-[#d6e7e6] hover:bg-[#effbfa] hover:border-[#9adfda] active:scale-[0.99] dark:bg-slate-900 dark:text-teal-300 dark:border-slate-700 dark:hover:bg-slate-800',
+    'bg-white text-[#042d65] border border-[#d5e1f0] hover:bg-[#f4f7fc] hover:border-[#b7cef2] active:scale-[0.99] dark:bg-slate-900 dark:text-teal-300 dark:border-slate-700 dark:hover:bg-slate-800',
   subtle:
-    'bg-[#d4f3f1] text-[#11656b] border border-[#bde7e4] hover:bg-[#9adfda] active:scale-[0.99] dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800',
+    'bg-[#dde9f8] text-[#042d65] border border-[#c6daf6] hover:bg-[#b7cef2] active:scale-[0.99] dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800',
   danger:
     'bg-[#9d3439] text-white border border-transparent hover:bg-[#82272c] active:scale-[0.99]',
 };

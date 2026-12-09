@@ -20,16 +20,16 @@ export const VideoGallerySection: React.FC<VideoGallerySectionProps> = ({ videos
   const displayList = featured.length > 0 ? featured : publishedVideos.slice(0, 4);
 
   return (
-    <section id="videos" className="bg-[#d4f3f1] text-[#14383b] scroll-mt-16">
+    <section id="videos" className="bg-[#dde9f8] text-[#071e40] scroll-mt-16">
       <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-14 lg:py-[68px] flex flex-col gap-6">
         <div className="flex flex-col gap-2 max-w-2xl">
-          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#042d65]">
             GEM LESSON LIBRARY
           </p>
-          <h2 className="text-[32px] sm:text-[42px] font-bold leading-[1.2] text-[#14383b]">
+          <h2 className="text-[32px] sm:text-[42px] font-bold leading-[1.2] text-[#071e40]">
             Watch our driving lessons
           </h2>
-          <p className="text-[16px] leading-[1.45] text-[#48686b]">
+          <p className="text-[16px] leading-[1.45] text-[#435878]">
             See how lessons are structured, from first moves to everyday driving.
           </p>
         </div>
@@ -39,7 +39,7 @@ export const VideoGallerySection: React.FC<VideoGallerySectionProps> = ({ videos
           {displayList.map((video) => (
             <div
               key={video.id}
-              className="bg-white border border-[#d6e7e6] rounded-[14px] p-3 flex flex-col gap-3 text-left"
+              className="bg-white border border-[#d5e1f0] rounded-[14px] p-3 flex flex-col gap-3 text-left"
             >
               <VideoPoster
                 order={video.order}
@@ -51,14 +51,14 @@ export const VideoGallerySection: React.FC<VideoGallerySectionProps> = ({ videos
                 enforceAspectRatio
               />
               <div className="flex items-center justify-between gap-2 w-full">
-                <span className="text-[18px] font-semibold text-[#14383b] leading-[1.3] truncate">
+                <span className="text-[18px] font-semibold text-[#071e40] leading-[1.3] truncate">
                   {video.title}
                 </span>
-                <span className="text-[13px] font-semibold text-[#11656b] shrink-0">
+                <span className="text-[13px] font-semibold text-[#042d65] shrink-0">
                   {video.duration}
                 </span>
               </div>
-              <p className="text-[12px] text-[#48686b] leading-[1.35]">
+              <p className="text-[12px] text-[#435878] leading-[1.35]">
                 {video.orientation === 'landscape' ? 'Landscape (16:9)' : 'Portrait (9:16)'} ·{' '}
                 {video.videoUrl ? 'Continuous preview' : 'Demo preview'}
               </p>

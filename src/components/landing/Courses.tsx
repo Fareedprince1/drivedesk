@@ -22,17 +22,17 @@ export const Courses: React.FC<CoursesProps> = ({ onSelectCourse, courses: passe
   };
 
   return (
-    <section id="courses" className="bg-[#effbfa] text-[#14383b] scroll-mt-16">
+    <section id="courses" className="bg-[#f4f7fc] text-[#071e40] scroll-mt-16">
       <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-16 flex flex-col gap-7">
         {/* Section Intro */}
         <div className="flex flex-col gap-2.5 max-w-2xl">
-          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+          <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#042d65]">
             FIND YOUR STARTING POINT
           </p>
-          <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.2] text-[#14383b]">
+          <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.2] text-[#071e40]">
             Your course. Your next chapter.
           </h2>
-          <p className="text-[16px] leading-[1.45] text-[#48686b]">
+          <p className="text-[16px] leading-[1.45] text-[#435878]">
             Compare the full package fee and class count. Choose a course, then talk to GEM.
           </p>
         </div>
@@ -48,26 +48,26 @@ export const Courses: React.FC<CoursesProps> = ({ onSelectCourse, courses: passe
             return (
               <div
                 key={course.id}
-                className="bg-white border border-[#d6e7e6] rounded-[16px] p-6 flex flex-col justify-between gap-4 hover:border-[#9adfda] transition-colors"
+                className="bg-white border border-[#d5e1f0] rounded-[16px] p-6 flex flex-col justify-between gap-4 hover:border-[#b7cef2] transition-colors"
               >
                 <div className="flex flex-col gap-4">
-                  <p className="text-[10px] font-bold tracking-[1.1px] uppercase text-[#11656b]">
+                  <p className="text-[10px] font-bold tracking-[1.1px] uppercase text-[#042d65]">
                     {categoryLabel}
                   </p>
 
-                  <h3 className="text-[20px] font-semibold leading-[1.35] text-[#14383b] min-h-[56px]">
+                  <h3 className="text-[20px] font-semibold leading-[1.35] text-[#071e40] min-h-[56px]">
                     {course.title}
                   </h3>
 
                   <div className="flex flex-col gap-1.5 pt-1">
-                    <p className="text-[13px] font-medium text-[#48686b]">
+                    <p className="text-[13px] font-medium text-[#435878]">
                       {course.sessions}
                     </p>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-[32px] font-bold leading-[1.2] text-[#14383b]">
+                      <span className="text-[32px] font-bold leading-[1.2] text-[#071e40]">
                         {course.fee}
                       </span>
-                      <span className="text-[11px] text-[#48686b]">total fee</span>
+                      <span className="text-[11px] text-[#435878]">total fee</span>
                     </div>
                   </div>
                 </div>
@@ -86,7 +86,7 @@ export const Courses: React.FC<CoursesProps> = ({ onSelectCourse, courses: passe
           })}
         </div>
 
-        <p className="text-[12px] text-[#48686b] leading-[1.4]">
+        <p className="text-[12px] text-[#435878] leading-[1.4]">
           All amounts shown are total package fees. Ask GEM about timings and enrolment details.
         </p>
       </div>

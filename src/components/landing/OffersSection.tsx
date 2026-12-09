@@ -55,29 +55,29 @@ export const OffersSection: React.FC<OffersSectionProps> = ({ offers, packages, 
     const savings = origFee - discountedFee;
 
     return (
-      <div className="bg-white rounded-[16px] p-7 border border-[#d6e7e6] flex flex-col gap-4 w-full lg:w-[380px] shrink-0">
-        <p className="text-[42px] sm:text-[48px] font-bold leading-[1.1] text-[#11656b]">
+      <div className="bg-white rounded-[16px] p-7 border border-[#d5e1f0] flex flex-col gap-4 w-full lg:w-[380px] shrink-0">
+        <p className="text-[42px] sm:text-[48px] font-bold leading-[1.1] text-[#042d65]">
           {headline}
         </p>
-        <p className="text-[13px] font-medium text-[#48686b]">
+        <p className="text-[13px] font-medium text-[#435878]">
           Example: {examplePkg?.name || 'Four-Wheeler Comprehensive'}
         </p>
         {savings > 0 ? (
           <>
             <div className="flex items-baseline gap-3.5">
-              <span className="text-[20px] font-medium text-[#48686b] line-through">
+              <span className="text-[20px] font-medium text-[#435878] line-through">
                 {formatINR(origFee)}
               </span>
-              <span className="text-[34px] font-bold text-[#11656b]">
+              <span className="text-[34px] font-bold text-[#042d65]">
                 {formatINR(discountedFee)}
               </span>
             </div>
-            <p className="text-[13px] font-medium text-[#48686b]">
+            <p className="text-[13px] font-medium text-[#435878]">
               Save {formatINR(savings)} on the full course fee
             </p>
           </>
         ) : (
-          <p className="text-[13px] text-[#48686b] leading-[1.45]">
+          <p className="text-[13px] text-[#435878] leading-[1.45]">
             {offer.eligibility || offer.description}
           </p>
         )}
@@ -86,17 +86,17 @@ export const OffersSection: React.FC<OffersSectionProps> = ({ offers, packages, 
   };
 
   return (
-    <section id="offers" className="bg-[#d4f3f1] text-[#14383b] scroll-mt-16">
+    <section id="offers" className="bg-[#dde9f8] text-[#071e40] scroll-mt-16">
       <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-12 lg:py-16 flex flex-col gap-8">
         {/* Featured primary offer (matches Figma Birthday Offer band) */}
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 lg:gap-20">
           <div className="flex-1 flex flex-col items-start gap-4">
-            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b]">
+            <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#042d65]">
               {primaryOffer.slug === 'birthday-month'
                 ? 'THE BIRTHDAY MONTH OFFER'
                 : (primaryOffer.badge || 'SPECIAL OFFER').toUpperCase()}
             </p>
-            <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.25] text-[#14383b]">
+            <h2 className="text-[32px] sm:text-[40px] font-bold leading-[1.25] text-[#071e40]">
               {primaryOffer.slug === 'birthday-month' ? (
                 <>
                   A little celebration.
@@ -106,7 +106,7 @@ export const OffersSection: React.FC<OffersSectionProps> = ({ offers, packages, 
                 primaryOffer.title
               )}
             </h2>
-            <p className="text-[16px] leading-[1.45] text-[#48686b] max-w-xl">
+            <p className="text-[16px] leading-[1.45] text-[#435878] max-w-xl">
               {primaryOffer.description}
             </p>
             <Button variant="primary" onClick={() => handleEnquireOffer(primaryOffer)}>
@@ -119,18 +119,18 @@ export const OffersSection: React.FC<OffersSectionProps> = ({ offers, packages, 
 
         {/* Additional published offers if admin publishes more */}
         {extraOffers.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-[#bde7e4]">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-[#c6daf6]">
             {extraOffers.map((offer) => (
               <div
                 key={offer.id}
-                className="bg-white border border-[#d6e7e6] rounded-[16px] p-6 flex flex-col justify-between gap-4"
+                className="bg-white border border-[#d5e1f0] rounded-[16px] p-6 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
-                  <span className="inline-block text-[10px] font-bold uppercase tracking-[1.1px] text-[#11656b]">
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-[1.1px] text-[#042d65]">
                     {offer.badge || 'ACTIVE OFFER'}
                   </span>
-                  <h3 className="text-[20px] font-semibold text-[#14383b]">{offer.title}</h3>
-                  <p className="text-[14px] text-[#48686b] leading-[1.45]">{offer.description}</p>
+                  <h3 className="text-[20px] font-semibold text-[#071e40]">{offer.title}</h3>
+                  <p className="text-[14px] text-[#435878] leading-[1.45]">{offer.description}</p>
                 </div>
                 <div>
                   <Button variant="outline" size="sm" onClick={() => handleEnquireOffer(offer)}>

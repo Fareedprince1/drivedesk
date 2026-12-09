@@ -1,28 +1,61 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppLayout } from './components/layout/AppLayout';
-import { Login } from './pages/Login';
-import { Dashboard } from './pages/Dashboard';
-import { CandidatesList } from './pages/candidates/CandidatesList';
-import { CandidateDetail } from './pages/candidates/CandidateDetail';
-import { SettingsPage } from './pages/settings/SettingsPage';
-import { AppointmentsPage } from './pages/appointments/AppointmentsPage';
-import { PaymentsPage } from './pages/payments/PaymentsPage';
-import { PendingBalancePage } from './pages/pending-balance/PendingBalancePage';
-import { InstructorsPage } from './pages/instructors/InstructorsPage';
-import { VehiclesPage } from './pages/vehicles/VehiclesPage';
-import { DrivingTestsPage } from './pages/rto/DrivingTestsPage';
-import { ExpensesPage } from './pages/expenses/ExpensesPage';
-import { ReportsPage } from './pages/reports/ReportsPage';
 import { LandingPage } from './pages/LandingPage';
-import { LicenceRenewalPage } from './pages/LicenceRenewalPage';
-import { VideoGalleryPage } from './pages/VideoGalleryPage';
-import { VideoPlayerPage } from './pages/VideoPlayerPage';
-import { EnquiriesPage } from './pages/enquiries/EnquiriesPage';
-import { RenewalsPage } from './pages/renewals/RenewalsPage';
 import { db } from './lib/storage';
 import { supabase } from './lib/supabase';
+
+const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
+const LicenceRenewalPage = lazy(() =>
+  import('./pages/LicenceRenewalPage').then((m) => ({ default: m.LicenceRenewalPage }))
+);
+const VideoGalleryPage = lazy(() =>
+  import('./pages/VideoGalleryPage').then((m) => ({ default: m.VideoGalleryPage }))
+);
+const VideoPlayerPage = lazy(() =>
+  import('./pages/VideoPlayerPage').then((m) => ({ default: m.VideoPlayerPage }))
+);
+const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const CandidatesList = lazy(() =>
+  import('./pages/candidates/CandidatesList').then((m) => ({ default: m.CandidatesList }))
+);
+const CandidateDetail = lazy(() =>
+  import('./pages/candidates/CandidateDetail').then((m) => ({ default: m.CandidateDetail }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const AppointmentsPage = lazy(() =>
+  import('./pages/appointments/AppointmentsPage').then((m) => ({ default: m.AppointmentsPage }))
+);
+const PaymentsPage = lazy(() =>
+  import('./pages/payments/PaymentsPage').then((m) => ({ default: m.PaymentsPage }))
+);
+const PendingBalancePage = lazy(() =>
+  import('./pages/pending-balance/PendingBalancePage').then((m) => ({ default: m.PendingBalancePage }))
+);
+const InstructorsPage = lazy(() =>
+  import('./pages/instructors/InstructorsPage').then((m) => ({ default: m.InstructorsPage }))
+);
+const VehiclesPage = lazy(() =>
+  import('./pages/vehicles/VehiclesPage').then((m) => ({ default: m.VehiclesPage }))
+);
+const DrivingTestsPage = lazy(() =>
+  import('./pages/rto/DrivingTestsPage').then((m) => ({ default: m.DrivingTestsPage }))
+);
+const ExpensesPage = lazy(() =>
+  import('./pages/expenses/ExpensesPage').then((m) => ({ default: m.ExpensesPage }))
+);
+const ReportsPage = lazy(() =>
+  import('./pages/reports/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+);
+const EnquiriesPage = lazy(() =>
+  import('./pages/enquiries/EnquiriesPage').then((m) => ({ default: m.EnquiriesPage }))
+);
+const RenewalsPage = lazy(() =>
+  import('./pages/renewals/RenewalsPage').then((m) => ({ default: m.RenewalsPage }))
+);
 
 // Multi-device Realtime Cloud Sync Watcher
 const CloudSyncWatcher: React.FC = () => {
@@ -61,9 +94,9 @@ const CloudSyncWatcher: React.FC = () => {
 
 // Full Screen Loading Indicator while restoring Supabase session
 const FullScreenLoader: React.FC = () => (
-  <div className="min-h-screen flex flex-col items-center justify-center bg-[#effbfa] dark:bg-slate-950 text-[#48686b] dark:text-slate-300">
-    <div className="w-10 h-10 border-4 border-[#11656b] border-t-transparent rounded-full animate-spin mb-4" />
-    <div className="text-xs font-semibold uppercase tracking-wider text-[#11656b]">
+  <div className="min-h-screen flex flex-col items-center justify-center bg-[#f4f7fc] dark:bg-slate-950 text-[#435878] dark:text-slate-300">
+    <div className="w-10 h-10 border-4 border-[#042d65] border-t-transparent rounded-full animate-spin mb-4" />
+    <div className="text-xs font-semibold uppercase tracking-wider text-[#042d65]">
       Loading GEM Driving School...
     </div>
   </div>
@@ -113,7 +146,8 @@ export const App: React.FC = () => {
     <AuthProvider>
       <CloudSyncWatcher />
       <BrowserRouter>
-        <Routes>
+        <Suspense fallback={<FullScreenLoader />}>
+          <Routes>
           {/* Public Website Routes (Root / always takes visitors to Landing Page) */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
@@ -188,7 +222,8 @@ export const App: React.FC = () => {
 
           {/* Fallback to Public Landing Page */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );

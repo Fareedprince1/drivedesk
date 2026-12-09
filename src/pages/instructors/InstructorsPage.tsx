@@ -27,6 +27,7 @@ import {
 } from '../../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { useAuth } from '../../context/AuthContext';
 
 export const InstructorsPage: React.FC = () => {
@@ -77,22 +78,10 @@ export const InstructorsPage: React.FC = () => {
     return db.getInstructorLeaves(selectedInstructor.id);
   }, [selectedInstructor]);
 
+  const [confirmDeleteInst, setConfirmDeleteInst] = useState<{ id: string; name: string } | null>(null);
+
   const handleDeleteInstructor = (instructorId: string, name: string) => {
-    if (
-      window.confirm(
-        `Are you sure you want to remove instructor "${name}"? This will unassign any linked vehicles.`
-      )
-    ) {
-      try {
-        db.deleteInstructor(instructorId, role);
-        setDataVersion((v) => v + 1);
-        if (selectedInstructorId === instructorId) {
-          setSelectedInstructorId('');
-        }
-      } catch (err: any) {
-        alert(`Could not delete instructor: ${err?.message || err}`);
-      }
-    }
+    setConfirmDeleteInst({ id: instructorId, name });
   };
 
   const handleOpenAddModal = () => {
@@ -691,6 +680,30 @@ export const InstructorsPage: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteInst)}
+        onClose={() => setConfirmDeleteInst(null)}
+        onConfirm={() => {
+          if (!confirmDeleteInst) return;
+          try {
+            db.deleteInstructor(confirmDeleteInst.id, role);
+            setDataVersion((v) => v + 1);
+            if (selectedInstructorId === confirmDeleteInst.id) {
+              setSelectedInstructorId('');
+            }
+          } catch (err: any) {
+            alert(`Could not delete instructor: ${err?.message || err}`);
+          }
+        }}
+        title="Remove Instructor"
+        message={
+          confirmDeleteInst
+            ? `Are you sure you want to remove instructor "${confirmDeleteInst.name}"? This will unassign any linked vehicles.`
+            : ''
+        }
+        confirmLabel="Remove Instructor"
+      />
     </div>
   );
 };

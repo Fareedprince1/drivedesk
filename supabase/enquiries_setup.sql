@@ -33,7 +33,14 @@ ALTER TABLE enquiries ENABLE ROW LEVEL SECURITY;
 -- 1. Allow anonymous visitors to submit enquiries from landing page (insert only)
 DROP POLICY IF EXISTS "Public anonymous insert enquiries" ON enquiries;
 CREATE POLICY "Public anonymous insert enquiries" ON enquiries
-    FOR INSERT TO anon, authenticated WITH CHECK (true);
+    FOR INSERT TO anon, authenticated WITH CHECK (
+        status = 'new'
+        AND service_type IN ('training', 'licence_renewal')
+        AND full_name IS NOT NULL
+        AND length(trim(full_name)) >= 2
+        AND phone IS NOT NULL
+        AND length(regexp_replace(phone, '[^0-9]', '', 'g')) >= 10
+    );
 
 -- 2. Allow authenticated admin / staff to view, update, delete tenant enquiries
 DROP POLICY IF EXISTS "Authenticated users view enquiries" ON enquiries;

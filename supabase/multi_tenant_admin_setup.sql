@@ -23,13 +23,15 @@ ALTER TABLE public.user_roles ADD COLUMN IF NOT EXISTS school_admin_id UUID REFE
 ALTER TABLE public.user_roles ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 ALTER TABLE public.user_roles ADD COLUMN IF NOT EXISTS admin_email VARCHAR(255);
 
--- Enable RLS on user_roles and allow authenticated users to read and manage
+-- Enable RLS on user_roles and restrict self-escalation
 ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Open user_roles for authenticated" ON public.user_roles;
-CREATE POLICY "Open user_roles for authenticated" ON public.user_roles
-    FOR ALL TO authenticated
-    USING (true)
-    WITH CHECK (true);
+CREATE POLICY "Users read own role" ON public.user_roles
+    FOR SELECT TO authenticated
+    USING (auth.uid() = user_id OR school_admin_id = auth.uid());
+CREATE POLICY "Staff self-register only as staff" ON public.user_roles
+    FOR INSERT TO authenticated
+    WITH CHECK (auth.uid() = user_id AND role = 'staff');
 
 -- ---------------------------------------------------------------------
 -- 2. ADD admin_id TO ALL OPERATIONAL TABLES FOR TENANT ISOLATION
@@ -175,7 +177,7 @@ DECLARE
     admin_mail text;
     target_admin_id UUID;
 BEGIN
-    user_role := COALESCE(NEW.raw_user_meta_data->>'role', 'admin');
+    user_role := CASE WHEN EXISTS (SELECT 1 FROM public.user_roles WHERE role = 'admin') THEN 'staff' ELSE 'admin' END;
     admin_mail := LOWER(TRIM(COALESCE(NEW.raw_user_meta_data->>'admin_email', '')));
 
     IF user_role = 'staff' AND admin_mail <> '' THEN

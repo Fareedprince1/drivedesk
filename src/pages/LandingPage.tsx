@@ -177,7 +177,7 @@ export const LandingPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#effbfa] text-[#14383b] flex flex-col font-sans selection:bg-[#9adfda] selection:text-[#14383b] overflow-x-hidden">
+    <div className="min-h-screen bg-[#f4f7fc] text-[#071e40] flex flex-col font-sans selection:bg-[#b7cef2] selection:text-[#071e40] overflow-x-hidden">
       {/* 1. Header */}
       <Header onLoginClick={handleLoginClick} config={publicLandingConfig} />
 

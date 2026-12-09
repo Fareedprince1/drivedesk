@@ -266,7 +266,7 @@ export const RenewalsPage: React.FC = () => {
             setDuplicateCaseFound(null);
             setIsNewEntryOpen(true);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#11656b] hover:bg-[#0d5257] text-white rounded-[10px] text-xs font-semibold transition cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#042d65] hover:bg-[#032350] text-white rounded-[10px] text-xs font-semibold transition cursor-pointer self-start sm:self-auto"
         >
           <span>+ New Renewal Entry</span>
         </button>
@@ -802,7 +802,7 @@ export const RenewalsPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Full name *</label>
+                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Full name *</label>
                 <input
                   type="text"
                   required
@@ -813,7 +813,7 @@ export const RenewalsPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Mobile number *</label>
+                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Mobile number *</label>
                 <input
                   type="tel"
                   required
@@ -827,7 +827,7 @@ export const RenewalsPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Source</label>
+                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Source</label>
                 <select
                   value={newEntryForm.source}
                   onChange={(e) =>
@@ -845,10 +845,10 @@ export const RenewalsPage: React.FC = () => {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[12px] font-semibold text-[#14383b]">
+                  <label className="block text-[12px] font-semibold text-[#071e40]">
                     Current expiry date (if known)
                   </label>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#48686b] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#435878] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={newEntryForm.expiry_unknown}
@@ -859,7 +859,7 @@ export const RenewalsPage: React.FC = () => {
                           licence_expiry_date: e.target.checked ? '' : newEntryForm.licence_expiry_date,
                         })
                       }
-                      className="accent-[#11656b]"
+                      className="accent-[#042d65]"
                     />
                     Unknown
                   </label>
@@ -881,7 +881,7 @@ export const RenewalsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Follow-up date</label>
+              <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Follow-up date</label>
               <input
                 type="date"
                 value={newEntryForm.follow_up_date}
@@ -891,7 +891,7 @@ export const RenewalsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-[#14383b] mb-1">Notes</label>
+              <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Notes</label>
               <input
                 type="text"
                 placeholder="Customer requested help by phone."
@@ -904,23 +904,23 @@ export const RenewalsPage: React.FC = () => {
             <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-[10px] bg-[#11656b] hover:bg-[#0d5257] text-white text-[13px] font-semibold cursor-pointer"
+                className="px-5 py-2.5 rounded-[10px] bg-[#042d65] hover:bg-[#032350] text-white text-[13px] font-semibold cursor-pointer"
               >
                 Save renewal entry
               </button>
               <button
                 type="button"
                 onClick={() => setIsNewEntryOpen(false)}
-                className="px-4 py-2.5 rounded-[10px] bg-white border border-[#d6e7e6] text-[#11656b] text-[13px] font-semibold hover:bg-[#effbfa] cursor-pointer"
+                className="px-4 py-2.5 rounded-[10px] bg-white border border-[#d5e1f0] text-[#042d65] text-[13px] font-semibold hover:bg-[#f4f7fc] cursor-pointer"
               >
                 Cancel
               </button>
             </div>
           </form>
 
-          <div className="md:col-span-4 bg-[#d4f3f1] border border-[#bde7e4] rounded-[12px] p-4 space-y-2">
-            <h4 className="text-[15px] font-semibold text-[#14383b]">Before you save</h4>
-            <p className="text-[12px] text-[#48686b] leading-[1.45]">
+          <div className="md:col-span-4 bg-[#dde9f8] border border-[#c6daf6] rounded-[12px] p-4 space-y-2">
+            <h4 className="text-[15px] font-semibold text-[#071e40]">Before you save</h4>
+            <p className="text-[12px] text-[#435878] leading-[1.45]">
               Search by mobile number first. If a renewal is already open, use that case to avoid duplicates.
             </p>
           </div>

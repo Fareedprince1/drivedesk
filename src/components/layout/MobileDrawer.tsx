@@ -54,14 +54,14 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden animate-fade-in">
-      <div className="fixed inset-0 bg-[#14383b]/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="fixed inset-y-0 left-0 w-4/5 max-w-xs bg-[#d4f3f1] dark:bg-slate-900 border-r border-[#bde7e4] dark:border-slate-800 shadow-2xl flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-[#bde7e4] dark:border-slate-800">
+      <div className="fixed inset-0 bg-[#071e40]/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="fixed inset-y-0 left-0 w-4/5 max-w-xs bg-[#dde9f8] dark:bg-slate-900 border-r border-[#c6daf6] dark:border-slate-800 shadow-2xl flex flex-col">
+        <div className="flex items-center justify-between p-4 border-b border-[#c6daf6] dark:border-slate-800">
           <BrandLockup compact />
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[8px] text-[#14383b] hover:bg-[#c3ece9]"
+            className="p-1.5 rounded-[8px] text-[#071e40] hover:bg-[#d0e1f8]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -79,24 +79,24 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2.5 rounded-[8px] font-medium text-[13px] transition-all ${
                     isActive
-                      ? 'bg-[#9adfda] text-[#14383b] font-semibold'
-                      : 'text-[#14383b] hover:bg-[#c3ece9]'
+                      ? 'bg-[#b7cef2] text-[#071e40] font-semibold'
+                      : 'text-[#071e40] hover:bg-[#d0e1f8]'
                   }`
                 }
               >
-                <Icon className="w-4 h-4 text-[#11656b]" />
+                <Icon className="w-4 h-4 text-[#042d65]" />
                 <span>{item.label}</span>
               </NavLink>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#bde7e4] space-y-3">
-          <div className="bg-white border border-[#d6e7e6] rounded-[12px] p-3">
-            <p className="text-[13px] font-semibold text-[#14383b] truncate">
+        <div className="p-4 border-t border-[#c6daf6] space-y-3">
+          <div className="bg-white border border-[#d5e1f0] rounded-[12px] p-3">
+            <p className="text-[13px] font-semibold text-[#071e40] truncate">
               {user?.name || user?.email || 'Kavya Rao'}
             </p>
-            <p className="text-[11px] text-[#48686b] truncate">
+            <p className="text-[11px] text-[#435878] truncate">
               {role === 'admin' ? 'Admin access' : 'Staff access'} · Ballari
             </p>
           </div>
@@ -106,7 +106,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
               onClose();
               logout();
             }}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12px] font-semibold text-[#9d3439] bg-white hover:bg-[#fde9e8] rounded-[8px] border border-[#d6e7e6]"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12px] font-semibold text-[#9d3439] bg-white hover:bg-[#fde9e8] rounded-[8px] border border-[#d5e1f0]"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>

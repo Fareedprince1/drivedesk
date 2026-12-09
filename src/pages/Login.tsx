@@ -30,7 +30,7 @@ export const Login: React.FC = () => {
   const [signUpName, setSignUpName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
-  const [signUpRole, setSignUpRole] = useState<UserRole>('admin');
+  const [signUpRole, setSignUpRole] = useState<UserRole>('staff');
   const [signUpAdminEmail, setSignUpAdminEmail] = useState('');
 
   // UI Feedback States
@@ -41,8 +41,13 @@ export const Login: React.FC = () => {
   const [showSqlHelper, setShowSqlHelper] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
 
-  const { login, signup, loginAsDemo, isSupabaseConnected } = useAuth();
+  const { login, signup, loginAsDemo, allowDemoMode, isSupabaseConnected } = useAuth();
   const navigate = useNavigate();
+
+  const allowPublicAdminSignup =
+    !isSupabaseConnected ||
+    import.meta.env.DEV ||
+    import.meta.env.VITE_ALLOW_PUBLIC_ADMIN_SIGNUP === 'true';
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,31 +126,31 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#d4f3f1] text-[#14383b] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#dde9f8] text-[#071e40] flex flex-col lg:flex-row">
       {/* Left Brand & Editorial Panel (matching Figma 00 · Staff login) */}
-      <div className="lg:w-1/2 bg-[#d4f3f1] px-6 py-10 sm:px-12 lg:p-[72px] flex flex-col justify-center gap-5">
+      <div className="lg:w-1/2 bg-[#dde9f8] px-6 py-10 sm:px-12 lg:p-[72px] flex flex-col justify-center gap-5">
         <div className="flex items-center justify-between">
           <BrandLockup />
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#11656b] hover:underline"
+            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#042d65] hover:underline"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Public website</span>
           </Link>
         </div>
 
-        <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#11656b] mt-2">
+        <p className="text-[11px] font-bold tracking-[1.4px] uppercase text-[#042d65] mt-2">
           GEM DRIVING SCHOOL  /  PRIVATE WORKSPACE
         </p>
 
-        <h1 className="text-[38px] sm:text-[52px] lg:text-[56px] font-bold leading-[1.18] text-[#14383b]">
+        <h1 className="text-[38px] sm:text-[52px] lg:text-[56px] font-bold leading-[1.18] text-[#071e40]">
           The day’s drive,
           <br />
           all in one place.
         </h1>
 
-        <p className="text-[14px] text-[#48686b] leading-[1.5] max-w-md">
+        <p className="text-[14px] text-[#435878] leading-[1.5] max-w-md">
           Manage lessons, follow-ups and licence renewals from the GEM team workspace.
         </p>
 
@@ -153,13 +158,13 @@ export const Login: React.FC = () => {
           <span
             className={`inline-flex items-center gap-2 px-3 py-1 rounded-[6px] text-[11px] font-semibold border ${
               isSupabaseConnected
-                ? 'bg-white/80 text-[#11656b] border-[#bde7e4]'
+                ? 'bg-white/80 text-[#042d65] border-[#c6daf6]'
                 : 'bg-[#fff0db] text-[#8a4117] border-[#f4d7ac]'
             }`}
           >
             <span
               className={`w-2 h-2 rounded-full ${
-                isSupabaseConnected ? 'bg-[#11656b]' : 'bg-[#8a4117]'
+                isSupabaseConnected ? 'bg-[#042d65]' : 'bg-[#8a4117]'
               }`}
             />
             {isSupabaseConnected ? 'Supabase Cloud Auth Active' : 'Local Demo Workspace Mode'}
@@ -168,29 +173,31 @@ export const Login: React.FC = () => {
       </div>
 
       {/* Right Sign-in Area */}
-      <div className="lg:w-1/2 bg-[#effbfa] px-6 py-10 sm:px-12 lg:p-[72px] flex items-center justify-center flex-1">
-        <div className="w-full max-w-[460px] bg-white border border-[#d6e7e6] rounded-[12px] p-6 sm:p-7 flex flex-col gap-4">
+      <div className="lg:w-1/2 bg-[#f4f7fc] px-6 py-10 sm:px-12 lg:p-[72px] flex items-center justify-center flex-1">
+        <div className="w-full max-w-[460px] bg-white border border-[#d5e1f0] rounded-[12px] p-6 sm:p-7 flex flex-col gap-4">
           <div>
-            <h2 className="text-[20px] font-semibold text-[#14383b] leading-[1.32]">
+            <h2 className="text-[20px] font-semibold text-[#071e40] leading-[1.32]">
               Sign in to DriveDesk
             </h2>
-            <p className="text-[13px] text-[#48686b] leading-[1.4] mt-1">
-              For authorised GEM staff and administrators. Sign in with your credentials or explore a demo role.
+            <p className="text-[13px] text-[#435878] leading-[1.4] mt-1">
+              For authorised GEM staff and administrators. Sign in with your workspace credentials.
             </p>
           </div>
 
-          {/* Demo Role Shortcuts matching Figma */}
-          <div className="flex flex-wrap gap-2.5 pb-2 border-b border-[#d6e7e6]">
-            <Button variant="primary" size="sm" onClick={() => handleDemoAccess('admin')}>
-              Continue as Admin
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => handleDemoAccess('staff')}>
-              Continue as Staff
-            </Button>
-          </div>
+          {/* Demo Role Shortcuts: only shown in local/dev/explicit demo mode */}
+          {allowDemoMode && (
+            <div className="flex flex-wrap gap-2.5 pb-2 border-b border-[#d5e1f0]">
+              <Button variant="primary" size="sm" onClick={() => handleDemoAccess('admin')}>
+                Continue as Admin
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => handleDemoAccess('staff')}>
+                Continue as Staff
+              </Button>
+            </div>
+          )}
 
           {/* Mode Tabs */}
-          <div className="grid grid-cols-2 p-1 bg-[#effbfa] border border-[#d6e7e6] rounded-[8px]">
+          <div className="grid grid-cols-2 p-1 bg-[#f4f7fc] border border-[#d5e1f0] rounded-[8px]">
             <button
               type="button"
               onClick={() => {
@@ -199,8 +206,8 @@ export const Login: React.FC = () => {
               }}
               className={`py-2 text-[12px] font-semibold rounded-[6px] transition cursor-pointer ${
                 activeTab === 'signin'
-                  ? 'bg-white text-[#14383b] border border-[#d6e7e6]'
-                  : 'text-[#48686b] hover:text-[#14383b]'
+                  ? 'bg-white text-[#071e40] border border-[#d5e1f0]'
+                  : 'text-[#435878] hover:text-[#071e40]'
               }`}
             >
               Sign In
@@ -213,8 +220,8 @@ export const Login: React.FC = () => {
               }}
               className={`py-2 text-[12px] font-semibold rounded-[6px] transition cursor-pointer ${
                 activeTab === 'signup'
-                  ? 'bg-white text-[#14383b] border border-[#d6e7e6]'
-                  : 'text-[#48686b] hover:text-[#14383b]'
+                  ? 'bg-white text-[#071e40] border border-[#d5e1f0]'
+                  : 'text-[#435878] hover:text-[#071e40]'
               }`}
             >
               Create Account
@@ -222,7 +229,7 @@ export const Login: React.FC = () => {
           </div>
 
           {successMessage && (
-            <div className="p-3 rounded-[8px] bg-[#d4f3f1] border border-[#bde7e4] text-[12px] text-[#11656b] font-medium flex items-start gap-2">
+            <div className="p-3 rounded-[8px] bg-[#dde9f8] border border-[#c6daf6] text-[12px] text-[#042d65] font-medium flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{successMessage}</span>
             </div>
@@ -249,19 +256,19 @@ export const Login: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowSqlHelper(!showSqlHelper)}
-                  className="text-[11px] text-[#11656b] underline font-semibold cursor-pointer flex items-center gap-0.5"
+                  className="text-[11px] text-[#042d65] underline font-semibold cursor-pointer flex items-center gap-0.5"
                 >
                   {showSqlHelper ? 'Hide SQL' : 'View Fix SQL'}
                   {showSqlHelper ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
               </div>
               {showSqlHelper && (
-                <div className="relative bg-[#14383b] text-white p-2.5 rounded-[8px] font-mono text-[11px] overflow-x-auto">
+                <div className="relative bg-[#071e40] text-white p-2.5 rounded-[8px] font-mono text-[11px] overflow-x-auto">
                   <code>{autoConfirmSql}</code>
                   <button
                     type="button"
                     onClick={handleCopySql}
-                    className="absolute right-2 top-2 p-1 rounded bg-[#11656b] text-white"
+                    className="absolute right-2 top-2 p-1 rounded bg-[#042d65] text-white"
                     title="Copy SQL"
                   >
                     {copiedSql ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -275,9 +282,9 @@ export const Login: React.FC = () => {
           {activeTab === 'signin' && (
             <form onSubmit={handleSignIn} className="flex flex-col gap-3.5">
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-semibold text-[#14383b]">Work email</label>
+                <label className="text-[12px] font-semibold text-[#071e40]">Work email</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3 top-3 text-[#48686b]" />
+                  <Mail className="w-4 h-4 absolute left-3 top-3 text-[#435878]" />
                   <input
                     type="email"
                     required
@@ -290,9 +297,9 @@ export const Login: React.FC = () => {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-semibold text-[#14383b]">Password</label>
+                <label className="text-[12px] font-semibold text-[#071e40]">Password</label>
                 <div className="relative">
-                  <KeyRound className="w-4 h-4 absolute left-3 top-3 text-[#48686b]" />
+                  <KeyRound className="w-4 h-4 absolute left-3 top-3 text-[#435878]" />
                   <input
                     type="password"
                     required
@@ -315,9 +322,9 @@ export const Login: React.FC = () => {
           {activeTab === 'signup' && (
             <form onSubmit={handleSignUp} className="flex flex-col gap-3.5">
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-semibold text-[#14383b]">Full Name</label>
+                <label className="text-[12px] font-semibold text-[#071e40]">Full Name</label>
                 <div className="relative">
-                  <User className="w-4 h-4 absolute left-3 top-3 text-[#48686b]" />
+                  <User className="w-4 h-4 absolute left-3 top-3 text-[#435878]" />
                   <input
                     type="text"
                     required
@@ -330,9 +337,9 @@ export const Login: React.FC = () => {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-semibold text-[#14383b]">Work email</label>
+                <label className="text-[12px] font-semibold text-[#071e40]">Work email</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3 top-3 text-[#48686b]" />
+                  <Mail className="w-4 h-4 absolute left-3 top-3 text-[#435878]" />
                   <input
                     type="email"
                     required
@@ -345,9 +352,9 @@ export const Login: React.FC = () => {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-semibold text-[#14383b]">Password (min 6 chars)</label>
+                <label className="text-[12px] font-semibold text-[#071e40]">Password (min 6 chars)</label>
                 <div className="relative">
-                  <KeyRound className="w-4 h-4 absolute left-3 top-3 text-[#48686b]" />
+                  <KeyRound className="w-4 h-4 absolute left-3 top-3 text-[#435878]" />
                   <input
                     type="password"
                     required
@@ -361,44 +368,50 @@ export const Login: React.FC = () => {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-semibold text-[#14383b]">Account Role</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSignUpRole('admin')}
-                    className={`p-2.5 rounded-[8px] border text-left transition cursor-pointer ${
-                      signUpRole === 'admin'
-                        ? 'border-[#11656b] bg-[#d4f3f1] text-[#14383b]'
-                        : 'border-[#d6e7e6] bg-white text-[#48686b]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-semibold text-[12px]">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#11656b]" />
-                      <span>Admin</span>
-                    </div>
-                    <div className="text-[10px] mt-0.5">Owner / Full access</div>
-                  </button>
+                <label className="text-[12px] font-semibold text-[#071e40]">Account Role</label>
+                {allowPublicAdminSignup ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSignUpRole('admin')}
+                      className={`p-2.5 rounded-[8px] border text-left transition cursor-pointer ${
+                        signUpRole === 'admin'
+                          ? 'border-[#042d65] bg-[#dde9f8] text-[#071e40]'
+                          : 'border-[#d5e1f0] bg-white text-[#435878]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-[12px]">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#042d65]" />
+                        <span>Admin</span>
+                      </div>
+                      <div className="text-[10px] mt-0.5">Owner / Full access</div>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setSignUpRole('staff')}
-                    className={`p-2.5 rounded-[8px] border text-left transition cursor-pointer ${
-                      signUpRole === 'staff'
-                        ? 'border-[#8a4117] bg-[#fff0db] text-[#8a4117]'
-                        : 'border-[#d6e7e6] bg-white text-[#48686b]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-semibold text-[12px]">
-                      <ShieldAlert className="w-3.5 h-3.5" />
-                      <span>Staff</span>
-                    </div>
-                    <div className="text-[10px] mt-0.5">Reception desk only</div>
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setSignUpRole('staff')}
+                      className={`p-2.5 rounded-[8px] border text-left transition cursor-pointer ${
+                        signUpRole === 'staff'
+                          ? 'border-[#8a4117] bg-[#fff0db] text-[#8a4117]'
+                          : 'border-[#d5e1f0] bg-white text-[#435878]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-[12px]">
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        <span>Staff</span>
+                      </div>
+                      <div className="text-[10px] mt-0.5">Reception desk only</div>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-2.5 rounded-[8px] border border-[#f4d7ac] bg-[#fff0db] text-[#8a4117] text-[11px] font-medium">
+                    Public registration creates a <strong>Staff</strong> account linked to your Driving School Admin&rsquo;s email.
+                  </div>
+                )}
 
-                {signUpRole === 'staff' && (
-                  <div className="mt-2 p-3 bg-[#effbfa] rounded-[8px] border border-[#d6e7e6] space-y-1.5">
-                    <label className="block text-[11px] font-semibold text-[#14383b]">
+                {(!allowPublicAdminSignup || signUpRole === 'staff') && (
+                  <div className="mt-2 p-3 bg-[#f4f7fc] rounded-[8px] border border-[#d5e1f0] space-y-1.5">
+                    <label className="block text-[11px] font-semibold text-[#071e40]">
                       Driving School Admin Email
                     </label>
                     <input

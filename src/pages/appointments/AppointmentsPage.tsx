@@ -22,6 +22,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import type { Appointment, Candidate, Instructor, Vehicle } from '../../types';
 import {
   formatDate,
@@ -325,12 +326,10 @@ export const AppointmentsPage: React.FC = () => {
     setIsManageModalOpen(false);
   };
 
+  const [confirmDeleteAppId, setConfirmDeleteAppId] = useState<string | null>(null);
+
   const handleDeleteAppointment = (appointmentId: string) => {
-    if (window.confirm('Are you sure you want to permanently remove this appointment booking?')) {
-      db.deleteAppointment(appointmentId, role);
-      setRefreshKey((k) => k + 1);
-      setIsManageModalOpen(false);
-    }
+    setConfirmDeleteAppId(appointmentId);
   };
 
   // Run Bulk Reassign
@@ -1349,6 +1348,20 @@ export const AppointmentsPage: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteAppId)}
+        onClose={() => setConfirmDeleteAppId(null)}
+        onConfirm={() => {
+          if (!confirmDeleteAppId) return;
+          db.deleteAppointment(confirmDeleteAppId, role);
+          setRefreshKey((k) => k + 1);
+          setIsManageModalOpen(false);
+        }}
+        title="Remove Appointment"
+        message="Are you sure you want to permanently remove this appointment booking?"
+        confirmLabel="Remove Appointment"
+      />
     </div>
   );
 };

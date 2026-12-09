@@ -19,6 +19,7 @@ import { db } from '../../lib/storage';
 import type { CandidateWithStats } from '../../types';
 import { formatINR, formatPhone, formatDate, getWhatsAppUrl, getTelUrl } from '../../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../../components/common/Badge';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { AddCandidateModal } from './AddCandidateModal';
 import { useAuth } from '../../context/AuthContext';
 
@@ -42,16 +43,10 @@ export const CandidatesList: React.FC = () => {
   // Add Candidate Modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(() => searchParams.get('action') === 'add');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [confirmDeleteCand, setConfirmDeleteCand] = useState<CandidateWithStats | null>(null);
 
   const handleDeleteCandidate = (cand: CandidateWithStats) => {
-    if (
-      window.confirm(
-        `Are you sure you want to remove candidate "${cand.full_name}" (${cand.candidate_code})? This will delete the candidate and clear their booked classes.`
-      )
-    ) {
-      db.deleteCandidate(cand.id, role);
-      setRefreshKey((k) => k + 1);
-    }
+    setConfirmDeleteCand(cand);
   };
 
   // Re-fetch when local storage changes or cloud sync completes
@@ -540,6 +535,23 @@ export const CandidatesList: React.FC = () => {
           setRefreshKey((k) => k + 1);
           navigate(`/candidates/${newId}`);
         }}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteCand)}
+        onClose={() => setConfirmDeleteCand(null)}
+        onConfirm={() => {
+          if (!confirmDeleteCand) return;
+          db.deleteCandidate(confirmDeleteCand.id, role);
+          setRefreshKey((k) => k + 1);
+        }}
+        title="Remove Candidate"
+        message={
+          confirmDeleteCand
+            ? `Are you sure you want to remove candidate "${confirmDeleteCand.full_name}" (${confirmDeleteCand.candidate_code})? This will delete the candidate and clear their booked classes.`
+            : ''
+        }
+        confirmLabel="Remove Candidate"
       />
     </div>
   );

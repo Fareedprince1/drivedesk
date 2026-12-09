@@ -43,7 +43,7 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-[#d4f3f1]/95 backdrop-blur-md border-b border-[#bde7e4]">
+    <header className="sticky top-0 z-50 bg-[#dde9f8]/95 backdrop-blur-md border-b border-[#c6daf6]">
       <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-[120px] py-4 flex items-center justify-between gap-6">
         <a
           href="#hero"
@@ -60,7 +60,7 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
               <Link
                 key={link.label}
                 to={link.href}
-                className="text-[13px] font-medium text-[#14383b] hover:text-[#11656b] transition-colors"
+                className="text-[13px] font-medium text-[#071e40] hover:text-[#042d65] transition-colors"
               >
                 {link.label}
               </Link>
@@ -69,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
                 key={link.label}
                 href={link.href}
                 onClick={(e) => handleAnchorClick(e, link.href)}
-                className="text-[13px] font-medium text-[#14383b] hover:text-[#11656b] transition-colors"
+                className="text-[13px] font-medium text-[#071e40] hover:text-[#042d65] transition-colors"
               >
                 {link.label}
               </a>
@@ -79,7 +79,7 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
           {isAuthenticated ? (
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#11656b] hover:underline"
+              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#042d65] hover:underline"
             >
               <span>Workspace</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -93,7 +93,7 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
                   onLoginClick();
                 }
               }}
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-[#48686b] hover:text-[#11656b] transition-colors"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-[#435878] hover:text-[#042d65] transition-colors"
             >
               <span>Staff Login</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -118,15 +118,15 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
 
       {/* Mobile Navigation Drawer (matching node 3:27 GEM • Mobile navigation) */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#effbfa] border-t border-[#d6e7e6] px-5 py-5 space-y-2 shadow-lg animate-fade-in">
-          <div className="flex flex-col divide-y divide-[#d6e7e6]">
+        <div className="lg:hidden bg-[#f4f7fc] border-t border-[#d5e1f0] px-5 py-5 space-y-2 shadow-lg animate-fade-in">
+          <div className="flex flex-col divide-y divide-[#d5e1f0]">
             {navLinks.map((link) =>
               link.isRoute ? (
                 <Link
                   key={link.label}
                   to={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="py-3.5 text-[15px] font-medium text-[#14383b] hover:text-[#11656b]"
+                  className="py-3.5 text-[15px] font-medium text-[#071e40] hover:text-[#042d65]"
                 >
                   {link.label}
                 </Link>
@@ -135,7 +135,7 @@ export const Header: React.FC<HeaderProps> = ({ onLoginClick, config }) => {
                   key={link.label}
                   href={link.href}
                   onClick={(e) => handleAnchorClick(e, link.href)}
-                  className="py-3.5 text-[15px] font-medium text-[#14383b] hover:text-[#11656b]"
+                  className="py-3.5 text-[15px] font-medium text-[#071e40] hover:text-[#042d65]"
                 >
                   {link.label}
                 </a>

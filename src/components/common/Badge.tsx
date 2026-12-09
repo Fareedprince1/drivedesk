@@ -18,12 +18,12 @@ export const Badge: React.FC<BadgeProps> = ({
   dot = false,
 }) => {
   const variantStyles: Record<BadgeVariant, string> = {
-    green: 'bg-[#d4f3f1] text-[#11656b] border-[#bde7e4] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
-    teal: 'bg-[#d4f3f1] text-[#11656b] border-[#bde7e4] dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800',
-    blue: 'bg-[#9adfda] text-[#14383b] border-[#7fd2cc] dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
+    green: 'bg-[#dde9f8] text-[#042d65] border-[#c6daf6] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
+    teal: 'bg-[#dde9f8] text-[#042d65] border-[#c6daf6] dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800',
+    blue: 'bg-[#b7cef2] text-[#071e40] border-[#9bbbe9] dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
     yellow: 'bg-[#fff0db] text-[#8a4117] border-[#f4d7ac] dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
     red: 'bg-[#fde9e8] text-[#9d3439] border-[#f4c7c5] dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
-    grey: 'bg-[#effbfa] text-[#48686b] border-[#d6e7e6] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    grey: 'bg-[#f4f7fc] text-[#435878] border-[#d5e1f0] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
     purple: 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800',
   };
 

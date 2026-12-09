@@ -27,15 +27,23 @@ interface AuthContextType {
   ) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   loginAsDemo: (role: UserRole) => void;
+  allowDemoMode: boolean;
   isSupabaseConnected: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_STORAGE_KEY = 'gem_auth_user';
+const ALLOW_DEMO_MODE =
+  !isSupabaseConfigured ||
+  import.meta.env.DEV ||
+  import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(() => {
+    // Only restore cached profile synchronously in local demo mode;
+    // when Supabase Cloud Auth is active, require a verified session from getSession().
+    if (isSupabaseConfigured) return null;
     try {
       const saved = localStorage.getItem(AUTH_STORAGE_KEY);
       if (saved) return JSON.parse(saved);
@@ -50,7 +58,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const resolveUserRole = async (
     userId: string,
     userEmail: string,
-    requestedRole: UserRole = 'admin',
+    requestedRole: UserRole = 'staff',
     adminEmailFromMeta?: string
   ): Promise<{ role: UserRole; schoolAdminId: string; adminEmail?: string }> => {
     if (!supabase) {
@@ -97,11 +105,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // 3. Insert or update user_roles row
+      // 3. Insert or update user_roles row only with server-safe role assignment
+      // Note: DB triggers & RLS prevent self-escalation; default fallback is always 'staff'.
+      const safeRole: UserRole = requestedRole === 'admin' ? 'staff' : requestedRole;
       try {
         const payload: any = {
           user_id: userId,
-          role: requestedRole,
+          role: safeRole,
           school_admin_id: schoolAdminId,
           email: userEmail.toLowerCase(),
           admin_email: targetAdminEmail,
@@ -111,10 +121,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Upsert user_roles warning:', e);
       }
 
+      // Re-fetch authoritative role from DB in case first-user bootstrap trigger assigned 'admin'
+      const { data: confirmedRow } = await supabase
+        .from('user_roles')
+        .select('role, school_admin_id, admin_email')
+        .eq('user_id', userId)
+        .maybeSingle();
+
       return {
-        role: requestedRole,
-        schoolAdminId,
-        adminEmail: targetAdminEmail,
+        role: (confirmedRow?.role as UserRole) || safeRole,
+        schoolAdminId: confirmedRow?.school_admin_id || schoolAdminId,
+        adminEmail: confirmedRow?.admin_email || targetAdminEmail,
       };
     } catch (err) {
       console.error('Error resolving role:', err);
@@ -144,7 +161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const { role: assignedRole, schoolAdminId, adminEmail } = await resolveUserRole(
             session.user.id,
             session.user.email || '',
-            (userMeta.role as UserRole) || 'admin',
+            (userMeta.role as UserRole) || 'staff',
             userMeta.admin_email as string | undefined
           );
 
@@ -152,7 +169,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const profile: UserProfile = {
               id: session.user.id,
               email: session.user.email || '',
-              name: userMeta.full_name || session.user.email?.split('@')[0] || 'Administrator',
+              name: userMeta.full_name || session.user.email?.split('@')[0] || 'User',
               role: assignedRole,
               schoolAdminId,
               adminEmail,
@@ -186,7 +203,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const { role: assignedRole, schoolAdminId, adminEmail } = await resolveUserRole(
             session.user.id,
             session.user.email || '',
-            (userMeta.role as UserRole) || 'admin',
+            (userMeta.role as UserRole) || 'staff',
             userMeta.admin_email as string | undefined
           );
 
@@ -252,7 +269,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const { role: assignedRole, schoolAdminId, adminEmail } = await resolveUserRole(
           data.user.id,
           data.user.email || email,
-          (userMeta.role as UserRole) || 'admin',
+          (userMeta.role as UserRole) || 'staff',
           userMeta.admin_email as string | undefined
         );
 
@@ -369,6 +386,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loginAsDemo = (demoRole: UserRole) => {
+    if (!ALLOW_DEMO_MODE) return;
     const profile: UserProfile =
       demoRole === 'admin'
         ? {
@@ -406,6 +424,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signup,
         logout,
         loginAsDemo,
+        allowDemoMode: ALLOW_DEMO_MODE,
         isSupabaseConnected: isSupabaseConfigured,
       }}
     >

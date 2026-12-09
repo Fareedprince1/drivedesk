@@ -1,15 +1,15 @@
 /* DriveDesk & GEM Driving School Design System Tokens */
 
 :root {
-  --primary: #11656b;
-  --primary-hover: #0d5257;
-  --ink: #14383b;
-  --selected: #9adfda;
-  --muted: #48686b;
+  --primary: #042d65;
+  --primary-hover: #032350;
+  --ink: #071e40;
+  --selected: #b7cef2;
+  --muted: #435878;
   --white: #ffffff;
-  --line: #d6e7e6;
-  --band: #d4f3f1;
-  --page: #effbfa;
+  --line: #d5e1f0;
+  --band: #dde9f8;
+  --page: #f4f7fc;
   --alert: #8a4117;
   --alertbg: #fff0db;
   --error: #9d3439;
@@ -57,10 +57,10 @@ body {
 .dd-input:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(17, 101, 107, 0.14);
+  box-shadow: 0 0 0 2px rgba(4, 45, 101, 0.14);
 }
 
-/* Harmonize DriveDesk portal sub-pages in light mode to Figma mint-teal tokens */
+/* Harmonize DriveDesk portal sub-pages in light mode to Figma royal-navy tokens */
 html:not(.dark) .dd-portal .border-slate-200,
 html:not(.dark) .dd-portal .border-slate-100 {
   border-color: var(--line);
@@ -113,12 +113,12 @@ html:not(.dark) .dd-portal .text-slate-600 {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(17, 101, 107, 0.25);
+  background: rgba(4, 45, 101, 0.25);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(17, 101, 107, 0.45);
+  background: rgba(4, 45, 101, 0.45);
 }
 
 /* Animations */

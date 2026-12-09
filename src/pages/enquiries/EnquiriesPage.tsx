@@ -22,6 +22,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatINR } from '../../lib/formatters';
 import type {
@@ -281,12 +282,11 @@ export const EnquiriesPage: React.FC = () => {
     }
   };
 
+  const [confirmDeleteEnquiry, setConfirmDeleteEnquiry] = useState<Enquiry | null>(null);
+
   // Delete Handler
   const handleDeleteEnquiry = (enquiry: Enquiry) => {
-    if (window.confirm(`Are you sure you want to remove the enquiry from "${enquiry.full_name}"?`)) {
-      db.deleteEnquiry(enquiry.id, role);
-      setRefreshKey((k) => k + 1);
-    }
+    setConfirmDeleteEnquiry(enquiry);
   };
 
   // Save Staff Notes Handler
@@ -1276,6 +1276,23 @@ export const EnquiriesPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteEnquiry)}
+        onClose={() => setConfirmDeleteEnquiry(null)}
+        onConfirm={() => {
+          if (!confirmDeleteEnquiry) return;
+          db.deleteEnquiry(confirmDeleteEnquiry.id, role);
+          setRefreshKey((k) => k + 1);
+        }}
+        title="Remove Enquiry"
+        message={
+          confirmDeleteEnquiry
+            ? `Are you sure you want to remove the enquiry from "${confirmDeleteEnquiry.full_name}"?`
+            : ''
+        }
+        confirmLabel="Remove Enquiry"
+      />
     </div>
   );
 };

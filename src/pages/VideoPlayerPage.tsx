@@ -96,8 +96,8 @@ export const VideoPlayerPage: React.FC = () => {
 
   if (!video) {
     return (
-      <div className="min-h-screen bg-[#effbfa] flex flex-col items-center justify-center p-6 text-center gap-4">
-        <p className="text-[18px] font-semibold text-[#14383b]">Video not found.</p>
+      <div className="min-h-screen bg-[#f4f7fc] flex flex-col items-center justify-center p-6 text-center gap-4">
+        <p className="text-[18px] font-semibold text-[#071e40]">Video not found.</p>
         <Link to="/videos">
           <Button variant="primary">Back to video gallery</Button>
         </Link>
@@ -134,9 +134,9 @@ export const VideoPlayerPage: React.FC = () => {
   const numStr = String(video.order).padStart(2, '0');
 
   return (
-    <div className="min-h-screen bg-[#effbfa] text-[#14383b] flex flex-col">
+    <div className="min-h-screen bg-[#f4f7fc] text-[#071e40] flex flex-col">
       {/* Player Navigation (node 28:1532) */}
-      <header className="bg-[#d4f3f1] border-b border-[#bde7e4]">
+      <header className="bg-[#dde9f8] border-b border-[#c6daf6]">
         <div className="max-w-[1440px] mx-auto px-5 sm:px-8 py-4 sm:py-5 flex items-center justify-between gap-4">
           <Link to="/">
             <BrandLockup />
@@ -150,10 +150,10 @@ export const VideoPlayerPage: React.FC = () => {
       {/* Main Player Stage */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-10 lg:px-[120px] py-8 lg:py-9 flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <p className="text-[11px] font-bold tracking-[1.2px] uppercase text-[#11656b]">
+          <p className="text-[11px] font-bold tracking-[1.2px] uppercase text-[#042d65]">
             GEM LESSON LIBRARY  /  VIDEO {numStr}
           </p>
-          <h1 className="text-[28px] sm:text-[38px] font-bold leading-[1.2] text-[#14383b]">
+          <h1 className="text-[28px] sm:text-[38px] font-bold leading-[1.2] text-[#071e40]">
             {video.title}
           </h1>
         </div>
@@ -161,7 +161,7 @@ export const VideoPlayerPage: React.FC = () => {
         {/* Media Stage & Controls (node 28:1543) */}
         <div
           ref={stageRef}
-          className={`bg-[#14383b] rounded-[14px] p-4 sm:p-[18px] flex flex-col items-center gap-3 w-full ${
+          className={`bg-[#071e40] rounded-[14px] p-4 sm:p-[18px] flex flex-col items-center gap-3 w-full ${
             isFullscreen ? 'fixed inset-0 z-50 rounded-none justify-center p-6' : ''
           }`}
         >
@@ -211,15 +211,15 @@ export const VideoPlayerPage: React.FC = () => {
               <div
                 className={`rounded-[8px] flex flex-col items-center justify-center text-center p-4 gap-2 select-none ${
                   isPortrait
-                    ? `${isFullscreen ? 'h-[78vh]' : 'h-[432px]'} aspect-[9/16] bg-[#d4f3f1] text-[#14383b]`
-                    : `${isFullscreen ? 'w-full max-w-5xl' : 'w-full max-w-[768px]'} aspect-video bg-[#11656b] text-white`
+                    ? `${isFullscreen ? 'h-[78vh]' : 'h-[432px]'} aspect-[9/16] bg-[#dde9f8] text-[#071e40]`
+                    : `${isFullscreen ? 'w-full max-w-5xl' : 'w-full max-w-[768px]'} aspect-video bg-[#042d65] text-white`
                 }`}
               >
                 <Video className="w-11 h-11 opacity-90 animate-pulse" />
                 <p className="text-[18px] sm:text-[20px] font-semibold">{video.title}</p>
                 <p
                   className={`text-[11px] font-bold tracking-[0.8px] ${
-                    isPortrait ? 'text-[#11656b]' : 'text-white'
+                    isPortrait ? 'text-[#042d65]' : 'text-white'
                   }`}
                 >
                   ORIGINAL {isPortrait ? '9:16' : '16:9'}
@@ -230,10 +230,10 @@ export const VideoPlayerPage: React.FC = () => {
           </div>
 
           {/* Continuous Progress Track */}
-          <div className="w-full h-1.5 bg-[#11656b]/40 rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-[#042d65]/40 rounded-full overflow-hidden">
             <div
               style={{ width: `${progressPct}%` }}
-              className="h-full bg-[#9adfda] transition-all"
+              className="h-full bg-[#b7cef2] transition-all"
             />
           </div>
 
@@ -244,9 +244,9 @@ export const VideoPlayerPage: React.FC = () => {
               <button
                 type="button"
                 onClick={toggleSound}
-                className="bg-[#effbfa] border border-[#d6e7e6] rounded-[8px] px-3 py-2 flex items-center gap-2 text-[13px] font-semibold text-[#14383b] hover:bg-[#d4f3f1] cursor-pointer"
+                className="bg-[#f4f7fc] border border-[#d5e1f0] rounded-[8px] px-3 py-2 flex items-center gap-2 text-[13px] font-semibold text-[#071e40] hover:bg-[#dde9f8] cursor-pointer"
               >
-                {isMuted ? <VolumeX className="w-4 h-4 text-[#11656b]" /> : <Volume2 className="w-4 h-4 text-[#11656b]" />}
+                {isMuted ? <VolumeX className="w-4 h-4 text-[#042d65]" /> : <Volume2 className="w-4 h-4 text-[#042d65]" />}
                 <span>{isMuted ? 'Muted' : 'Sound on'}</span>
               </button>
             </div>
@@ -258,7 +258,7 @@ export const VideoPlayerPage: React.FC = () => {
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                className="bg-[#effbfa] border border-[#d6e7e6] rounded-[8px] px-3 py-2 flex items-center gap-1.5 text-[13px] font-semibold text-[#14383b] hover:bg-[#d4f3f1] cursor-pointer"
+                className="bg-[#f4f7fc] border border-[#d5e1f0] rounded-[8px] px-3 py-2 flex items-center gap-1.5 text-[13px] font-semibold text-[#071e40] hover:bg-[#dde9f8] cursor-pointer"
               >
                 {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 <span>{isFullscreen ? 'Exit full screen' : 'Full screen'}</span>
@@ -267,7 +267,7 @@ export const VideoPlayerPage: React.FC = () => {
           </div>
         </div>
 
-        <p className="text-[13px] text-[#48686b]">
+        <p className="text-[13px] text-[#435878]">
           {isPortrait ? 'Portrait (9:16)' : 'Landscape (16:9)'} &nbsp;·&nbsp; {video.duration} &nbsp;·&nbsp;{' '}
           {video.description || 'Playback preview'}
         </p>

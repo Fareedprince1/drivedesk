@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { supabase } from '../../lib/supabase';
 import type {
   Candidate,
@@ -197,17 +198,12 @@ export const CandidateDetail: React.FC = () => {
     setCandidate({ ...candidate, status: newStatus });
   };
 
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
   // Remove Candidate
   const handleDeleteCandidate = () => {
     if (!candidate) return;
-    if (
-      window.confirm(
-        `Are you sure you want to permanently remove candidate "${candidate.full_name}" (${candidate.candidate_code})? This will delete their profile and clear their scheduled appointments.`
-      )
-    ) {
-      db.deleteCandidate(candidate.id, role);
-      navigate('/candidates');
-    }
+    setConfirmDeleteOpen(true);
   };
 
   // Smart suggestion check: completed classes + licence received
@@ -632,7 +628,12 @@ export const CandidateDetail: React.FC = () => {
                     )}
                     {selectedEnrollment.payment_plan === 'two_installments' && (
                       <div className="pt-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
-                        50% / 50% Split Plan: First 50% ({formatINR(Math.round((stats?.net_fee || 0) / 2))}) at start • Remaining 50% due before 2nd half of classes.
+                        50% / 50% Split Plan:{' '}
+                        {isAdmin ? (
+                          <>First 50% ({formatINR(Math.round((stats?.net_fee || 0) / 2))}) at start • Remaining 50% due before 2nd half of classes.</>
+                        ) : (
+                          <>Two equal instalments (remaining half due before 2nd half of classes).</>
+                        )}
                       </div>
                     )}
                     {selectedEnrollment.schedule_change_allowed && (
@@ -648,7 +649,8 @@ export const CandidateDetail: React.FC = () => {
                         Everyday Route Benefit: Active (same lesson duration &amp; class count)
                       </div>
                     )}
-                    {selectedEnrollment.offer_benefit_type === 'fixed_discount' &&
+                    {isAdmin &&
+                      selectedEnrollment.offer_benefit_type === 'fixed_discount' &&
                       !selectedEnrollment.linked_enrollment_id && (
                         <div className="pt-1.5 flex items-center gap-2">
                           <select
@@ -1284,6 +1286,19 @@ export const CandidateDetail: React.FC = () => {
           </form>
         )}
       </Modal>
+
+      <ConfirmModal
+        isOpen={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          if (!candidate) return;
+          db.deleteCandidate(candidate.id, role);
+          navigate('/candidates');
+        }}
+        title="Remove Candidate"
+        message={`Are you sure you want to permanently remove candidate "${candidate.full_name}" (${candidate.candidate_code})? This will delete their profile and clear their scheduled appointments.`}
+        confirmLabel="Remove Candidate"
+      />
     </div>
   );
 };
