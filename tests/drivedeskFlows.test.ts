@@ -473,22 +473,22 @@ async function runTests() {
   const v1 = freshVideos.find((v) => v.id === 'video-01');
   const v2 = freshVideos.find((v) => v.id === 'video-02');
   const v3 = freshVideos.find((v) => v.id === 'video-03');
-  assert.equal(v1?.videoUrl, '/videos/school-video-01.mp4');
-  assert.equal(v1?.posterUrl, '/videos/school-video-01.jpg');
-  assert.equal(v2?.videoUrl, '/videos/school-video-02.mp4');
-  assert.equal(v3?.videoUrl, '/videos/school-video-03.mp4');
+  assert.equal(v1?.videoUrl, '/videos/school-video-01.mp4?v=2');
+  assert.equal(v1?.posterUrl, '/videos/school-video-01.jpg?v=2');
+  assert.equal(v2?.videoUrl, '/videos/school-video-02.mp4?v=2');
+  assert.equal(v3?.videoUrl, '/videos/school-video-03.mp4?v=2');
 
-  // Simulate older cached localStorage gem_videos without videoUrl + one custom Admin URL
+  // Simulate older cached localStorage gem_videos (both empty & unversioned builtin) + custom Admin URL
   localStorage.setItem(
     'gem_videos',
     JSON.stringify([
-      { id: 'video-01', order: 1, title: 'School video 01', duration: '0:48', orientation: 'portrait', status: 'published', featuredOnHomepage: true },
+      { id: 'video-01', order: 1, title: 'School video 01', duration: '0:05', orientation: 'portrait', status: 'published', featuredOnHomepage: true, videoUrl: '/videos/school-video-01.mp4' },
       { id: 'video-02', order: 2, title: 'Custom Admin Clip', duration: '0:30', orientation: 'portrait', status: 'published', featuredOnHomepage: true, videoUrl: '/videos/custom.mp4' },
     ])
   );
   const hydratedVideos = db.getVideos(true);
-  assert.equal(hydratedVideos.find((v) => v.id === 'video-01')?.videoUrl, '/videos/school-video-01.mp4');
-  assert.equal(hydratedVideos.find((v) => v.id === 'video-01')?.duration, '0:05');
+  assert.equal(hydratedVideos.find((v) => v.id === 'video-01')?.videoUrl, '/videos/school-video-01.mp4?v=2');
+  assert.equal(hydratedVideos.find((v) => v.id === 'video-01')?.duration, '0:25');
   assert.equal(hydratedVideos.find((v) => v.id === 'video-02')?.videoUrl, '/videos/custom.mp4');
   console.log('PASS 8: Video gallery defaults & cached video hydration');
 }

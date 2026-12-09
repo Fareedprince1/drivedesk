@@ -1429,12 +1429,15 @@ class DriveDeskStorage {
       list = [...stored]
         .map((v) => {
           const def = DEFAULT_VIDEOS.find((d) => d.id === v.id);
-          if (def && !v.videoUrl && def.videoUrl) {
+          const isOldBuiltinMedia =
+            typeof v.videoUrl === 'string' &&
+            /^\/videos\/school-video-0[1-3]\.mp4$/.test(v.videoUrl);
+          if (def && (!v.videoUrl || isOldBuiltinMedia) && def.videoUrl) {
             hydrated = true;
             return {
               ...v,
               videoUrl: def.videoUrl,
-              posterUrl: v.posterUrl || def.posterUrl,
+              posterUrl: def.posterUrl || v.posterUrl,
               duration: def.duration,
             };
           }
