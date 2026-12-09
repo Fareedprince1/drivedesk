@@ -9,15 +9,15 @@ interface VideoGallerySectionProps {
 }
 
 /**
- * Homepage "Watch our driving lessons" section (node 28:559), displaying up to 3 featured
+ * Homepage "Watch our driving lessons" section (node 28:559), displaying up to 4 featured
  * published videos continuously looping in 9:16 portrait format and linking to `/videos`.
  */
 export const VideoGallerySection: React.FC<VideoGallerySectionProps> = ({ videos }) => {
   const publishedVideos = (videos || []).filter((v) => v.status === 'published');
   if (publishedVideos.length === 0) return null;
 
-  const featured = publishedVideos.filter((v) => v.featuredOnHomepage).slice(0, 3);
-  const displayList = featured.length > 0 ? featured : publishedVideos.slice(0, 3);
+  const featured = publishedVideos.filter((v) => v.featuredOnHomepage).slice(0, 4);
+  const displayList = featured.length > 0 ? featured : publishedVideos.slice(0, 4);
 
   return (
     <section id="videos" className="bg-[#d4f3f1] text-[#14383b] scroll-mt-16">
@@ -34,8 +34,8 @@ export const VideoGallerySection: React.FC<VideoGallerySectionProps> = ({ videos
           </p>
         </div>
 
-        {/* 3 Featured 9:16 Portrait Continuous Looping Video Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 max-w-[960px]">
+        {/* Up to 4 Featured 9:16 Portrait Continuous Looping Video Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 max-w-[1200px]">
           {displayList.map((video) => (
             <div
               key={video.id}

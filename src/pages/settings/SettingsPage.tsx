@@ -1804,7 +1804,7 @@ export const SettingsPage: React.FC = () => {
               <h2 className="text-[18px] font-semibold text-[#14383b] dark:text-white">School videos</h2>
               <p className="text-[12px] text-[#48686b]">
                 {videos.length} video records · {videos.filter((v) => v.status === 'published').length} published ·{' '}
-                {videos.filter((v) => v.featuredOnHomepage).length} featured (max 3 on homepage · 9:16 portrait default)
+                {videos.filter((v) => v.featuredOnHomepage).length} featured (max 4 on homepage · 9:16 portrait default)
               </p>
             </div>
 
@@ -1887,8 +1887,8 @@ export const SettingsPage: React.FC = () => {
                         onClick={() => {
                           setVideoError('');
                           const featuredCount = videos.filter((v) => v.featuredOnHomepage).length;
-                          if (!video.featuredOnHomepage && featuredCount >= 3) {
-                            setVideoError('Maximum 3 videos can be featured on the homepage. Unfeature one first.');
+                          if (!video.featuredOnHomepage && featuredCount >= 4) {
+                            setVideoError('Maximum 4 videos can be featured on the homepage. Unfeature one first.');
                             return;
                           }
                           const next = videos.map((v) =>
@@ -1971,8 +1971,8 @@ export const SettingsPage: React.FC = () => {
                 const featuredElsewhere = videos.filter(
                   (v) => v.featuredOnHomepage && v.id !== editingVideo?.id
                 ).length;
-                if (videoForm.featuredOnHomepage && featuredElsewhere >= 3) {
-                  setVideoError('Maximum 3 videos can be featured on the homepage.');
+                if (videoForm.featuredOnHomepage && featuredElsewhere >= 4) {
+                  setVideoError('Maximum 4 videos can be featured on the homepage.');
                   return;
                 }
                 if (editingVideo) {
