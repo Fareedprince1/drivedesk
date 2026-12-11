@@ -137,15 +137,13 @@ To run your own Supabase backend:
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Go to **SQL Editor** in your Supabase dashboard.
 3. Open [`supabase/schema.sql`](./supabase/schema.sql) from this repository, paste the entire SQL file into the editor, and click **Run**.
-4. The script automatically sets up:
-   - All 16 database tables
-   - Sequences for candidate codes (`DS0001`...) and receipt numbers (`R-1001`...)
-   - 3 partial unique indexes preventing appointment double-booking overlaps
-   - Row Level Security (RLS) policies
-   - Automated timestamp triggers and views
-   - Real Supabase authentication role trigger (`handle_new_user()`)
-
-5. *(Optional)* If you already ran `schema.sql` earlier and want to configure live user roles and auto-confirmation, run [`supabase/auth_setup.sql`](./supabase/auth_setup.sql) in your SQL editor.
+4. Apply the required feature & hardening migrations in order:
+   - [`supabase/migration_offers_renewals_attribution.sql`](./supabase/migration_offers_renewals_attribution.sql) (Offers, Licence Renewals & Campaign Attribution)
+   - [`supabase/migration_school_videos_storage.sql`](./supabase/migration_school_videos_storage.sql) (`school-videos` Storage bucket & `school_videos` catalog)
+   - [`supabase/migration_security_hardening.sql`](./supabase/migration_security_hardening.sql) (Strict tenant RLS isolation, single-Admin signup lock & storage write lock)
+   - [`supabase/migration_dedupe_packages.sql`](./supabase/migration_dedupe_packages.sql) (Package deduplication & unique tenant name constraint)
+   - [`supabase/production_cleanup_and_deploy_ready.sql`](./supabase/production_cleanup_and_deploy_ready.sql) (Clean orphaned test-tenant rows, scope public catalog reads, and run deploy-readiness audit)
+5. Wait until your initial Admin account is created in Supabase Auth before provisioning Staff logins (only the first registered account receives `admin`; subsequent signups receive `staff`).
 
 ---
 

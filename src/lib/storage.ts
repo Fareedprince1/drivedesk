@@ -1249,6 +1249,7 @@ class DriveDeskStorage {
           // Purge operational child tables first to respect foreign key constraints (Admin config preserved)
           await purgeTable('payments');
           await purgeTable('appointments');
+          await purgeTable('rto_stage_history');
           await purgeTable('rto_tracking');
           await purgeTable('candidate_notes');
           await purgeTable('renewal_cases');
@@ -1256,6 +1257,7 @@ class DriveDeskStorage {
           await purgeTable('candidates');
           await purgeTable('expenses');
           await purgeTable('enquiries');
+          await purgeTable('activity_log');
           // Also remove unowned public enquiries (admin_id IS NULL) created from landing page
           try {
             await supabase!.from('enquiries').delete().is('admin_id', null);
