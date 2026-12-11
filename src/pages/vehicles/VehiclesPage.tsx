@@ -2,17 +2,6 @@ import React, { useState, useMemo } from 'react';
 import {
   Car,
   Plus,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Wrench,
-  Fuel,
-  DollarSign,
-  Calendar,
-  FileCheck2,
-  Edit2,
-  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import { db } from '../../lib/storage';

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../lib/storage';
 import { BrandLockup } from '../components/common/BrandLockup';
@@ -9,9 +9,23 @@ import { VideoPoster } from '../components/landing/VideoPoster';
  * Displays all published school videos continuously playing in 9:16 portrait format.
  */
 export const VideoGalleryPage: React.FC = () => {
-  const videos = db.getVideos(true);
-  const config = db.getLandingConfig();
+  const [videos, setVideos] = useState(() => db.getVideos(true));
+  const [config, setConfig] = useState(() => db.getLandingConfig());
   const serviceArea = config?.operatingDays || 'Ballari · Toranagallu · Vaddu · JSW Township';
+
+  useEffect(() => {
+    const handleSync = () => {
+      setVideos(db.getVideos(true));
+      setConfig(db.getLandingConfig());
+    };
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('drivedesk_sync_complete', handleSync);
+    db.syncPublicCatalogFromCloud();
+    return () => {
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('drivedesk_sync_complete', handleSync);
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#f4f7fc] text-[#071e40] flex flex-col">

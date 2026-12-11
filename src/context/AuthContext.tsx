@@ -26,6 +26,10 @@ interface AuthContextType {
     adminEmail?: string
   ) => Promise<AuthResponse>;
   logout: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResponse>;
+  requestPasswordReset: (email: string) => Promise<AuthResponse>;
+  completePasswordReset: (newPassword: string) => Promise<AuthResponse>;
+  isPasswordRecovery: boolean;
   loginAsDemo: (role: UserRole) => void;
   allowDemoMode: boolean;
   isSupabaseConnected: boolean;
@@ -53,6 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return null;
   });
   const [loading, setLoading] = useState<boolean>(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
 
   // Helper to fetch or initialize the user's role and link to school admin
   const resolveUserRole = async (
@@ -198,6 +203,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Listen to Supabase Auth state changes
     const { data: authListener } = supabase?.auth.onAuthStateChange(
       async (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setIsPasswordRecovery(true);
+        }
         if (session?.user) {
           const userMeta = session.user.user_metadata || {};
           const { role: assignedRole, schoolAdminId, adminEmail } = await resolveUserRole(
@@ -380,8 +388,143 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       db.setActiveUser(null, null);
       db.clearLocalOperationalCache();
+      setIsPasswordRecovery(false);
       setUser(null);
       localStorage.removeItem(AUTH_STORAGE_KEY);
+    }
+  };
+
+  // Change password for signed-in user after verifying current password
+  const changePassword = async (
+    currentPassword: string,
+    newPassword: string
+  ): Promise<AuthResponse> => {
+    if (!isSupabaseConfigured || !supabase) {
+      return {
+        success: false,
+        error: 'Supabase authentication is not configured.',
+      };
+    }
+    if (!user?.email || user.id.startsWith('demo-')) {
+      return {
+        success: false,
+        error: 'Demo workspaces do not support password changes. Sign in with a real account.',
+      };
+    }
+    if (!currentPassword) {
+      return { success: false, error: 'Please enter your current password.' };
+    }
+    if (newPassword.length < 8) {
+      return { success: false, error: 'New password must be at least 8 characters long.' };
+    }
+    if (newPassword === currentPassword) {
+      return { success: false, error: 'New password must be different from your current password.' };
+    }
+
+    try {
+      // Re-authenticate with current password before changing credentials
+      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+      if (verifyErr) {
+        return { success: false, error: 'Current password is incorrect.' };
+      }
+
+      const { error: updateErr } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (updateErr) {
+        return { success: false, error: updateErr.message };
+      }
+
+      db.logActivity(
+        'UPDATE',
+        'user_roles',
+        user.id,
+        `Updated account password for ${user.email}`,
+        undefined,
+        undefined,
+        user.role
+      );
+      return {
+        success: true,
+        message: 'Your password has been updated successfully.',
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Unable to update password right now.',
+      };
+    }
+  };
+
+  // Send Supabase password reset email link
+  const requestPasswordReset = async (email: string): Promise<AuthResponse> => {
+    if (!isSupabaseConfigured || !supabase) {
+      return {
+        success: false,
+        error: 'Supabase authentication is not configured.',
+      };
+    }
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      return { success: false, error: 'Please enter your registered work email.' };
+    }
+
+    try {
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      return {
+        success: true,
+        message: `Password reset link sent to ${cleanEmail}. Check your inbox (and spam folder) to set a new password.`,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Could not send password reset email.',
+      };
+    }
+  };
+
+  // Complete password reset on /reset-password using active Supabase recovery session
+  const completePasswordReset = async (newPassword: string): Promise<AuthResponse> => {
+    if (!isSupabaseConfigured || !supabase) {
+      return {
+        success: false,
+        error: 'Supabase authentication is not configured.',
+      };
+    }
+    if (newPassword.length < 8) {
+      return { success: false, error: 'New password must be at least 8 characters long.' };
+    }
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData?.session) {
+        return {
+          success: false,
+          error: 'Recovery link is invalid or has expired. Request a new password reset email from the Login page.',
+        };
+      }
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      setIsPasswordRecovery(false);
+      return {
+        success: true,
+        message: 'New password saved! You can now continue into DriveDesk.',
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Unable to save new password.',
+      };
     }
   };
 
@@ -423,6 +566,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         signup,
         logout,
+        changePassword,
+        requestPasswordReset,
+        completePasswordReset,
+        isPasswordRecovery,
         loginAsDemo,
         allowDemoMode: ALLOW_DEMO_MODE,
         isSupabaseConnected: isSupabaseConfigured,

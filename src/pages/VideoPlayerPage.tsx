@@ -41,8 +41,19 @@ export const VideoPlayerPage: React.FC = () => {
   const { videoId } = useParams<{ videoId: string }>();
   const navigate = useNavigate();
 
-  const videos = db.getVideos(false);
+  const [videos, setVideos] = useState(() => db.getVideos(true));
   const video = videos.find((v) => v.id === videoId) || videos[0];
+
+  useEffect(() => {
+    const handleSync = () => setVideos(db.getVideos(true));
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('drivedesk_sync_complete', handleSync);
+    db.syncPublicCatalogFromCloud();
+    return () => {
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('drivedesk_sync_complete', handleSync);
+    };
+  }, []);
 
   const isPortrait = (video?.orientation || 'portrait') === 'portrait';
   const totalSeconds = parseDurationSeconds(video?.duration || '0:48');
@@ -131,6 +142,34 @@ export const VideoPlayerPage: React.FC = () => {
   };
 
   const progressPct = totalSeconds > 0 ? Math.min(100, (currentTime / totalSeconds) * 100) : 0;
+  if (!video) {
+    return (
+      <div className="min-h-screen bg-[#f4f7fc] text-[#071e40] flex flex-col">
+        <header className="bg-[#dde9f8] border-b border-[#c6daf6]">
+          <div className="max-w-[1440px] mx-auto px-5 sm:px-8 py-4 sm:py-5 flex items-center justify-between gap-4">
+            <Link to="/">
+              <BrandLockup />
+            </Link>
+            <Button variant="outline" onClick={() => navigate('/videos')}>
+              Back to Videos
+            </Button>
+          </div>
+        </header>
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="bg-white border border-[#d5e1f0] rounded-[14px] p-8 max-w-md text-center space-y-3">
+            <Video className="w-8 h-8 text-[#042d65] mx-auto" />
+            <h1 className="text-[20px] font-bold">Video unavailable</h1>
+            <p className="text-[13px] text-[#435878]">
+              This lesson video is currently unpublished or unavailable.
+            </p>
+            <Button variant="primary" onClick={() => navigate('/videos')}>
+              Browse Published Videos
+            </Button>
+          </div>
+        </main>
+      </div>
+    );
+  }
   const numStr = String(video.order).padStart(2, '0');
 
   return (

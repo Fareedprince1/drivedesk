@@ -1,11 +1,6 @@
 import type {
   LandingPageConfig,
-  LandingPageSections,
-  LandingHeroConfig,
-  LandingCourseConfig,
   LandingOfferConfig,
-  LandingTestimonialConfig,
-  LandingFAQConfig,
   SchoolVideoItem,
 } from '../types';
 
@@ -218,7 +213,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
   tagline: 'Car & two-wheeler training • Licence renewal assistance',
   phone: '9845161574',
   altPhone: '+91 98451 61574',
-  email: 'admissions@gemdrivingschool.in',
+  email: 'admissions@gymdrivingschool.in',
   addressLine1: 'Ballari Main Training Centre',
   addressLine2: 'Serving Toranagallu, Vaddu & JSW Township',
   city: 'Ballari, Karnataka',
@@ -269,7 +264,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
         'City traffic & highway confidence',
         'Parallel, reverse & uphill parking drills',
       ],
-      imageUrl: '/images/hero-training-car.png',
+      imageUrl: '/images/hero-training-car.webp',
     },
     {
       id: 'two-wheeler',
@@ -284,7 +279,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
         'Figure-8 & balance track practice',
         'Road safety & traffic drills',
       ],
-      imageUrl: '/images/hero-training-car.png',
+      imageUrl: '/images/hero-training-car.webp',
     },
     {
       id: 'car-licence',
@@ -299,7 +294,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
         'End-to-end RTO documentation & slot booking',
         'Test day vehicle assistance',
       ],
-      imageUrl: '/images/hero-training-car.png',
+      imageUrl: '/images/hero-training-car.webp',
     },
     {
       id: 'basic-car',
@@ -314,7 +309,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
         'Daily commute route practice',
         'Flexible morning & evening slots',
       ],
-      imageUrl: '/images/hero-training-car.png',
+      imageUrl: '/images/hero-training-car.webp',
     },
   ],
 

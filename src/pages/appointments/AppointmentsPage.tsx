@@ -3,33 +3,24 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
   Plus,
-  Clock,
-  Car,
-  User,
   GraduationCap,
   ChevronLeft,
   ChevronRight,
-  Filter,
   CheckCircle2,
-  XCircle,
   RotateCcw,
-  Users,
   Printer,
-  AlertTriangle,
   AlertCircle,
   Repeat,
-  ArrowRight,
   Trash2,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
-import type { Appointment, Candidate, Instructor, Vehicle } from '../../types';
+import type { Appointment } from '../../types';
 import {
   formatDate,
   formatTime12,
   getTodayIST,
-  getWhatsAppUrl,
-  getTelUrl,
+  addDaysYMD,
 } from '../../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
@@ -54,7 +45,6 @@ export const AppointmentsPage: React.FC = () => {
   const navigate = useNavigate();
   const { role, isAdmin } = useAuth();
 
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('day');
   const [selectedDate, setSelectedDate] = useState<string>(() => searchParams.get('date') || getTodayIST());
 
   // Filters
@@ -89,6 +79,7 @@ export const AppointmentsPage: React.FC = () => {
   const [customRouteInput, setCustomRouteInput] = useState('');
   const [customRouteStatus, setCustomRouteStatus] = useState<'pending' | 'approved' | 'declined'>('pending');
   const [modalTab, setModalTab] = useState<'status' | 'reschedule' | 'route' | 'reassign' | 'cancel'>('status');
+  const [manageError, setManageError] = useState('');
 
   // Bulk Reassign Modal
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
@@ -117,9 +108,7 @@ export const AppointmentsPage: React.FC = () => {
 
   // Date Navigation
   const handleDateShift = (days: number) => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + days);
-    setSelectedDate(d.toISOString().split('T')[0]);
+    setSelectedDate(addDaysYMD(selectedDate, days));
   };
 
   // Auto-suggest instructor vehicle when instructor selected
@@ -278,7 +267,7 @@ export const AppointmentsPage: React.FC = () => {
       setIsManageModalOpen(false);
       setUseScheduleOffer(false);
     } catch (err: any) {
-      alert(err?.message || 'Reschedule conflict');
+      setManageError(err?.message || 'Reschedule conflict');
     }
   };
 
@@ -300,7 +289,7 @@ export const AppointmentsPage: React.FC = () => {
       setRefreshKey((k) => k + 1);
       setIsManageModalOpen(false);
     } catch (err: any) {
-      alert(err?.message || 'Unable to update route request');
+      setManageError(err?.message || 'Unable to update route request');
     }
   };
 
@@ -313,7 +302,7 @@ export const AppointmentsPage: React.FC = () => {
       setRefreshKey((k) => k + 1);
       setIsManageModalOpen(false);
     } catch (err: any) {
-      alert(err?.message || 'Reassignment conflict');
+      setManageError(err?.message || 'Reassignment conflict');
     }
   };
 
@@ -606,8 +595,6 @@ export const AppointmentsPage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
               {TIME_SLOTS.map((slot) => {
-                const endSlot = getNextSlot(slot);
-
                 return (
                   <tr key={slot} className="hover:bg-slate-50/40 dark:hover:bg-slate-800/20">
                     {/* Time Column */}
@@ -923,12 +910,20 @@ export const AppointmentsPage: React.FC = () => {
       {/* MANAGE APPOINTMENT MODAL (Edit / Reschedule / Cancel / Reassign) */}
       <Modal
         isOpen={isManageModalOpen}
-        onClose={() => setIsManageModalOpen(false)}
+        onClose={() => {
+          setIsManageModalOpen(false);
+          setManageError('');
+        }}
         title="Manage Appointment"
         maxWidth="lg"
       >
         {selectedAppointment && (
           <div className="space-y-4">
+            {manageError && (
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold rounded-xl">
+                {manageError}
+              </div>
+            )}
             {/* Candidate & Appointment Details */}
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 space-y-1.5 text-xs">
               <div className="flex justify-between">

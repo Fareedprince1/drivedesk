@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppLayout } from './components/layout/AppLayout';
 import { LandingPage } from './pages/LandingPage';
@@ -7,6 +7,9 @@ import { db } from './lib/storage';
 import { supabase } from './lib/supabase';
 
 const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
 const LicenceRenewalPage = lazy(() =>
   import('./pages/LicenceRenewalPage').then((m) => ({ default: m.LicenceRenewalPage }))
 );
@@ -96,8 +99,8 @@ const CloudSyncWatcher: React.FC = () => {
 const FullScreenLoader: React.FC = () => (
   <div className="min-h-screen flex flex-col items-center justify-center bg-[#f4f7fc] dark:bg-slate-950 text-[#435878] dark:text-slate-300">
     <div className="w-10 h-10 border-4 border-[#042d65] border-t-transparent rounded-full animate-spin mb-4" />
-    <div className="text-xs font-semibold uppercase tracking-wider text-[#042d65]">
-      Loading GEM Driving School...
+    <div className="text-xs font-semibold uppercase tracking-wider text-[#042d65] dark:text-teal-300">
+      Loading Gym Driving School...
     </div>
   </div>
 );
@@ -141,11 +144,27 @@ const PublicLoginRoute: React.FC = () => {
   return <Login />;
 };
 
+// Redirect automatically to /reset-password when Supabase delivers a PASSWORD_RECOVERY token
+const RecoveryRedirectWatcher: React.FC = () => {
+  const { isPasswordRecovery } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  React.useEffect(() => {
+    if (isPasswordRecovery && location.pathname !== '/reset-password') {
+      navigate('/reset-password', { replace: true });
+    }
+  }, [isPasswordRecovery, location.pathname, navigate]);
+
+  return null;
+};
+
 export const App: React.FC = () => {
   return (
     <AuthProvider>
       <CloudSyncWatcher />
       <BrowserRouter>
+        <RecoveryRedirectWatcher />
         <Suspense fallback={<FullScreenLoader />}>
           <Routes>
           {/* Public Website Routes (Root / always takes visitors to Landing Page) */}
@@ -157,6 +176,7 @@ export const App: React.FC = () => {
           <Route path="/videos/:videoId" element={<VideoPlayerPage />} />
           <Route path="/licence-renewal" element={<LicenceRenewalPage />} />
           <Route path="/login" element={<PublicLoginRoute />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           {/* Protected Management Portal */}
           <Route

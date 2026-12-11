@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, CheckCircle2, AlertCircle, Check } from 'lucide-react';
 import { BrandLockup } from '../components/common/BrandLockup';
@@ -14,10 +14,21 @@ export const LicenceRenewalPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const urlSource = searchParams.get('source');
   const urlCampaign = searchParams.get('campaign');
-  const config = db.getLandingConfig();
+  const [config, setConfig] = useState(() => db.getLandingConfig());
   const phone = config?.phone || LANDING_DATA.schoolInfo.phone;
   const whatsappNumber = config?.whatsappNumber || LANDING_DATA.schoolInfo.whatsappNumber;
   const serviceArea = config?.operatingDays || 'Ballari · Toranagallu · Vaddu · JSW Township';
+
+  useEffect(() => {
+    const handleSync = () => setConfig(db.getLandingConfig());
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('drivedesk_sync_complete', handleSync);
+    db.syncPublicCatalogFromCloud();
+    return () => {
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('drivedesk_sync_complete', handleSync);
+    };
+  }, []);
 
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');

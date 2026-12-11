@@ -24,6 +24,7 @@ import {
   ArrowUp,
   ArrowDown,
   Upload,
+  KeyRound,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import type { Package, SchoolSettings, ActivityLogItem, LandingPageConfig, LandingOfferConfig, SchoolVideoItem } from '../../types';
@@ -32,6 +33,7 @@ import { VideoPoster } from '../../components/landing/VideoPoster';
 import { formatINR, formatDateTime, getTodayIST } from '../../lib/formatters';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { ChangePasswordModal } from '../../components/common/ChangePasswordModal';
 import { Badge } from '../../components/common/Badge';
 import { useAuth } from '../../context/AuthContext';
 import { exportToJSON } from '../../lib/exportUtils';
@@ -100,6 +102,13 @@ export const SettingsPage: React.FC = () => {
 
   // Reset Demo Data confirmation
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   useEffect(() => {
     const handleSync = () => {
@@ -190,22 +199,19 @@ export const SettingsPage: React.FC = () => {
     setPackages(db.getPackages());
   };
 
-  const [confirmAction, setConfirmAction] = useState<{
-    title: string;
-    message: string;
-    confirmLabel: string;
-    onConfirm: () => void;
-  } | null>(null);
-
   const handleDeletePackage = (pkg: Package) => {
     setConfirmAction({
       title: 'Delete Package',
       message: `Are you sure you want to permanently delete package "${pkg.name}"?`,
       confirmLabel: 'Delete Package',
       onConfirm: () => {
-        db.deletePackage(pkg.id, role);
-        setPackages(db.getPackages());
-        setActivityLogs(db.getActivityLogs());
+        try {
+          db.deletePackage(pkg.id, role);
+          setPackages(db.getPackages());
+          setActivityLogs(db.getActivityLogs());
+        } catch (err) {
+          setSaveMessage(err instanceof Error ? err.message : 'Unable to delete package.');
+        }
       },
     });
   };
@@ -258,14 +264,18 @@ export const SettingsPage: React.FC = () => {
   const handleClearData = async () => {
     setIsResetConfirmOpen(false);
     setSaveMessage('Purging operational test data from cloud and local cache...');
-    await db.clearAllDataAsync();
-    setPackages(db.getPackages());
-    setSettings(db.getSettings());
-    setActivityLogs(db.getActivityLogs());
-    setLandingConfig(db.getLandingConfig());
-    setOffers(db.getOffers());
-    setSaveMessage('Operational records cleared while preserving packages, offers & settings.');
-    setTimeout(() => setSaveMessage(''), 4000);
+    try {
+      await db.clearAllDataAsync(role);
+      setPackages(db.getPackages());
+      setSettings(db.getSettings());
+      setActivityLogs(db.getActivityLogs());
+      setLandingConfig(db.getLandingConfig());
+      setOffers(db.getOffers());
+      setSaveMessage('Operational records cleared while preserving packages, offers & settings.');
+      setTimeout(() => setSaveMessage(''), 4000);
+    } catch (err) {
+      setSaveMessage(err instanceof Error ? err.message : 'Failed to clear operational data.');
+    }
   };
 
   const handleLoadDemoData = () => {
@@ -591,7 +601,7 @@ export const SettingsPage: React.FC = () => {
                 offers: db.getOffers(),
                 activityLog: db.getActivityLogs(),
               };
-              exportToJSON(`GemDrivingSchool_Full_Backup_${todayStr}.json`, backup);
+              exportToJSON(`GymDrivingSchool_Full_Backup_${todayStr}.json`, backup);
             }}
             className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition cursor-pointer shadow-xs"
           >
@@ -994,7 +1004,17 @@ export const SettingsPage: React.FC = () => {
                   </div>
                   <div className="text-xs text-slate-400">{user?.email}</div>
                 </div>
-                <Badge variant="teal">{user?.role?.toUpperCase() || 'ADMIN'}</Badge>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsChangePasswordOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#d5e1f0] dark:border-slate-700 bg-[#f4f7fc] dark:bg-slate-800 text-[#042d65] dark:text-teal-300 text-[12px] font-semibold hover:bg-[#dde9f8] dark:hover:bg-slate-700 transition cursor-pointer"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Change Password</span>
+                  </button>
+                  <Badge variant="teal">{user?.role?.toUpperCase() || 'ADMIN'}</Badge>
+                </div>
               </div>
             </div>
           </div>
@@ -1873,9 +1893,13 @@ export const SettingsPage: React.FC = () => {
                             type="button"
                             disabled={idx === 0}
                             onClick={() => {
-                              const copy = [...videos];
-                              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-                              setVideos(db.saveVideos(copy, role));
+                              try {
+                                const copy = [...videos];
+                                [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                                setVideos(db.saveVideos(copy, role));
+                              } catch (err) {
+                                setVideoError(err instanceof Error ? err.message : 'Unable to reorder videos.');
+                              }
                             }}
                             className="p-0.5 text-[#042d65] disabled:opacity-30 cursor-pointer"
                             aria-label="Move up"
@@ -1886,9 +1910,13 @@ export const SettingsPage: React.FC = () => {
                             type="button"
                             disabled={idx === videos.length - 1}
                             onClick={() => {
-                              const copy = [...videos];
-                              [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
-                              setVideos(db.saveVideos(copy, role));
+                              try {
+                                const copy = [...videos];
+                                [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
+                                setVideos(db.saveVideos(copy, role));
+                              } catch (err) {
+                                setVideoError(err instanceof Error ? err.message : 'Unable to reorder videos.');
+                              }
                             }}
                             className="p-0.5 text-[#042d65] disabled:opacity-30 cursor-pointer"
                             aria-label="Move down"
@@ -1909,10 +1937,14 @@ export const SettingsPage: React.FC = () => {
                             setVideoError('Maximum 4 videos can be featured on the homepage. Unfeature one first.');
                             return;
                           }
-                          const next = videos.map((v) =>
-                            v.id === video.id ? { ...v, featuredOnHomepage: !v.featuredOnHomepage } : v
-                          );
-                          setVideos(db.saveVideos(next, role));
+                          try {
+                            const next = videos.map((v) =>
+                              v.id === video.id ? { ...v, featuredOnHomepage: !v.featuredOnHomepage } : v
+                            );
+                            setVideos(db.saveVideos(next, role));
+                          } catch (err) {
+                            setVideoError(err instanceof Error ? err.message : 'Unable to update video.');
+                          }
                         }}
                         className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
                           video.featuredOnHomepage
@@ -1929,12 +1961,16 @@ export const SettingsPage: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setVideoError('');
-                          const next = videos.map((v) =>
-                            v.id === video.id
-                              ? { ...v, status: (isPublished ? 'draft' : 'published') as 'published' | 'draft' }
-                              : v
-                          );
-                          setVideos(db.saveVideos(next, role));
+                          try {
+                            const next = videos.map((v) =>
+                              v.id === video.id
+                                ? { ...v, status: (isPublished ? 'draft' : 'published') as 'published' | 'draft' }
+                                : v
+                            );
+                            setVideos(db.saveVideos(next, role));
+                          } catch (err) {
+                            setVideoError(err instanceof Error ? err.message : 'Unable to update video status.');
+                          }
                         }}
                         className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
                           isPublished
@@ -1993,28 +2029,32 @@ export const SettingsPage: React.FC = () => {
                   setVideoError('Maximum 4 videos can be featured on the homepage.');
                   return;
                 }
-                if (editingVideo) {
-                  const next = videos.map((v) =>
-                    v.id === editingVideo.id ? { ...v, ...videoForm } : v
-                  );
-                  setVideos(db.saveVideos(next, role));
-                } else {
-                  const newItem: SchoolVideoItem = {
-                    id: `video-${Date.now()}`,
-                    order: videos.length + 1,
-                    ...videoForm,
-                  };
-                  setVideos(db.saveVideos([...videos, newItem], role));
+                try {
+                  if (editingVideo) {
+                    const next = videos.map((v) =>
+                      v.id === editingVideo.id ? { ...v, ...videoForm } : v
+                    );
+                    setVideos(db.saveVideos(next, role));
+                  } else {
+                    const newItem: SchoolVideoItem = {
+                      id: `video-${Date.now()}`,
+                      order: videos.length + 1,
+                      ...videoForm,
+                    };
+                    setVideos(db.saveVideos([...videos, newItem], role));
+                  }
+                  setIsVideoModalOpen(false);
+                  setSaveMessage('Video gallery updated!');
+                  setTimeout(() => setSaveMessage(''), 3000);
+                } catch (err) {
+                  setVideoError(err instanceof Error ? err.message : 'Unable to save video.');
                 }
-                setIsVideoModalOpen(false);
-                setSaveMessage('Video gallery updated!');
-                setTimeout(() => setSaveMessage(''), 3000);
               }}
               className="space-y-4"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Video title *</label>
+                  <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Video title *</label>
                   <input
                     type="text"
                     required
@@ -2024,7 +2064,7 @@ export const SettingsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Duration *</label>
+                  <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Duration *</label>
                   <input
                     type="text"
                     required
@@ -2038,7 +2078,7 @@ export const SettingsPage: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Format / Aspect ratio</label>
+                  <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Format / Aspect ratio</label>
                   <select
                     value={videoForm.orientation}
                     onChange={(e) =>
@@ -2051,7 +2091,7 @@ export const SettingsPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Publication status</label>
+                  <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Publication status</label>
                   <select
                     value={videoForm.status}
                     onChange={(e) =>
@@ -2178,21 +2218,21 @@ export const SettingsPage: React.FC = () => {
                         }}
                       />
                     </label>
-                    <span className="text-[11px] text-[#435878]">
+                    <span className="text-[11px] text-[#435878] dark:text-slate-400">
                       Auto-detects duration, 9:16/16:9 &amp; thumbnail
                     </span>
                   </div>
                   {uploadStatusMsg && (
-                    <p className="text-[11px] font-semibold text-[#042d65]">{uploadStatusMsg}</p>
+                    <p className="text-[11px] font-semibold text-[#042d65] dark:text-teal-300">{uploadStatusMsg}</p>
                   )}
                   {videoError && (
-                    <p className="text-[11px] font-semibold text-[#9d3439]">{videoError}</p>
+                    <p className="text-[11px] font-semibold text-[#9d3439] dark:text-rose-400">{videoError}</p>
                   )}
                 </div>
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
+                <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">
                   Video File / MP4 / YouTube URL (auto-filled on upload)
                 </label>
                 <input
@@ -2206,10 +2246,10 @@ export const SettingsPage: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <label className="block text-[12px] font-semibold text-[#071e40]">
+                  <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200">
                     Custom Poster Image URL (optional)
                   </label>
-                  <label className="text-[11px] font-semibold text-[#042d65] hover:underline cursor-pointer">
+                  <label className="text-[11px] font-semibold text-[#042d65] dark:text-teal-300 hover:underline cursor-pointer">
                     <span>{isUploadingPoster ? 'Uploading...' : 'Upload Poster Image'}</span>
                     <input
                       type="file"
@@ -2255,7 +2295,7 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 text-[13px] font-medium text-[#071e40] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-[13px] font-medium text-[#071e40] dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={videoForm.featuredOnHomepage}
@@ -2276,8 +2316,12 @@ export const SettingsPage: React.FC = () => {
                         message: `Remove "${target.title}" from Video Gallery?`,
                         confirmLabel: 'Delete Video',
                         onConfirm: () => {
-                          setVideos(db.deleteVideoItem(target.id, role));
-                          setIsVideoModalOpen(false);
+                          try {
+                            setVideos(db.deleteVideoItem(target.id, role));
+                            setIsVideoModalOpen(false);
+                          } catch (err) {
+                            setVideoError(err instanceof Error ? err.message : 'Unable to delete video.');
+                          }
                         },
                       });
                     }}
@@ -2461,6 +2505,11 @@ export const SettingsPage: React.FC = () => {
         title={confirmAction?.title || 'Confirm Action'}
         message={confirmAction?.message || ''}
         confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
+      />
+
+      <ChangePasswordModal
+        isOpen={isChangePasswordOpen}
+        onClose={() => setIsChangePasswordOpen(false)}
       />
     </div>
   );

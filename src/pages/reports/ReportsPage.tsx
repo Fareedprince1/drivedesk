@@ -2,20 +2,14 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   BarChart3,
   Calendar,
-  Download,
   Printer,
   TrendingUp,
   TrendingDown,
   DollarSign,
   Users,
   Car,
-  CreditCard,
   AlertCircle,
-  CheckCircle2,
-  PieChart,
   FileSpreadsheet,
-  Clock,
-  ArrowUpRight,
   Database,
   RotateCcw,
   Megaphone,
@@ -266,7 +260,7 @@ export const ReportsPage: React.FC = () => {
           p.remarks || '',
         ];
       });
-      exportToCSV(`GemDrivingSchool_Revenue_${startDate}_to_${endDate}.csv`, headers, rows);
+      exportToCSV(`GymDrivingSchool_Revenue_${startDate}_to_${endDate}.csv`, headers, rows);
     } else if (activeTab === 'appointments') {
       const headers = ['Date', 'Time Slot', 'Candidate', 'Instructor', 'Vehicle', 'Status', 'Remarks'];
       const rows = filteredAppointments.map((a) => {
@@ -283,7 +277,7 @@ export const ReportsPage: React.FC = () => {
           a.remarks || '',
         ];
       });
-      exportToCSV(`GemDrivingSchool_Appointments_${startDate}_to_${endDate}.csv`, headers, rows);
+      exportToCSV(`GymDrivingSchool_Appointments_${startDate}_to_${endDate}.csv`, headers, rows);
     } else if (activeTab === 'instructors') {
       const headers = ['Instructor Name', 'Phone Number', 'Total Scheduled', 'Completed Classes', 'Student No-Shows', 'Salary Paid (INR)', 'Completion Rate %'];
       const rows = instructorStats.map((s) => [
@@ -295,7 +289,7 @@ export const ReportsPage: React.FC = () => {
         s.salaryPaid,
         `${s.completionRate}%`,
       ]);
-      exportToCSV(`GemDrivingSchool_Instructors_Utilization_${startDate}_to_${endDate}.csv`, headers, rows);
+      exportToCSV(`GymDrivingSchool_Instructors_Utilization_${startDate}_to_${endDate}.csv`, headers, rows);
     } else if (activeTab === 'vehicles') {
       const headers = ['Vehicle Name', 'Reg Number', 'Fuel Cost (INR)', 'Service/Repair (INR)', 'Total Expenses (INR)', 'Classes Held', 'Cost Per Class (INR)'];
       const rows = vehicleStats.map((s) => [
@@ -307,7 +301,7 @@ export const ReportsPage: React.FC = () => {
         s.completedClasses,
         s.costPerClass,
       ]);
-      exportToCSV(`GemDrivingSchool_Vehicle_Costs_${startDate}_to_${endDate}.csv`, headers, rows);
+      exportToCSV(`GymDrivingSchool_Vehicle_Costs_${startDate}_to_${endDate}.csv`, headers, rows);
     } else if (activeTab === 'pending') {
       const headers = ['Candidate Code', 'Candidate Name', 'Mobile', 'Package', 'Fee Agreed (INR)', 'Paid (INR)', 'Balance Due (INR)', 'Last Payment Date'];
       const rows = pendingBalances.map((item) => [
@@ -320,7 +314,7 @@ export const ReportsPage: React.FC = () => {
         item.balance,
         formatDate(item.lastPaymentDate),
       ]);
-      exportToCSV(`GemDrivingSchool_Pending_Balances_${todayStr}.csv`, headers, rows);
+      exportToCSV(`GymDrivingSchool_Pending_Balances_${todayStr}.csv`, headers, rows);
     } else if (activeTab === 'campaigns') {
       const headers = [
         'Source',
@@ -344,7 +338,7 @@ export const ReportsPage: React.FC = () => {
         g.renewalEnquiries,
         g.directAdmissionsWithoutEnquiry,
       ]);
-      exportToCSV(`GemDrivingSchool_Campaign_Attribution_${startDate}_to_${endDate}.csv`, headers, rows);
+      exportToCSV(`GymDrivingSchool_Campaign_Attribution_${startDate}_to_${endDate}.csv`, headers, rows);
     }
   };
 
@@ -363,7 +357,7 @@ export const ReportsPage: React.FC = () => {
       rto: db.getRTORecords(),
       activityLog: db.getActivityLogs(),
     };
-    exportToJSON(`GemDrivingSchool_Full_Backup_${todayStr}.json`, backupData);
+    exportToJSON(`GymDrivingSchool_Full_Backup_${todayStr}.json`, backupData);
   };
 
   return (

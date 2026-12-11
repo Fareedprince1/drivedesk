@@ -152,6 +152,11 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
       return;
     }
 
+    if (linkedPartnerId && !isAdmin) {
+      setError('Only Admin can confirm friend/family pairing discounts at enrolment.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const pricing = activeOfferObj
@@ -452,7 +457,7 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
               </div>
             )}
 
-            {activeOfferObj?.benefit_type === 'fixed_discount' && (
+            {isAdmin && activeOfferObj?.benefit_type === 'fixed_discount' && (
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Pair With Friend / Family Enrolment (Optional)
@@ -467,7 +472,7 @@ export const AddCandidateModal: React.FC<AddCandidateModalProps> = ({
                 >
                   <option value="">Link later after friend joins</option>
                   {existingCandidates
-                    .filter((c) => c.active_enrollment)
+                    .filter((c) => c.active_enrollment && !c.active_enrollment.linked_enrollment_id)
                     .map((c) => (
                       <option key={c.id} value={c.active_enrollment!.id}>
                         {c.full_name} ({c.mobile}) — {c.active_enrollment!.package_name}

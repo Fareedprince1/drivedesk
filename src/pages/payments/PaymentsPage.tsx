@@ -1,22 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  CreditCard,
   Plus,
   Search,
-  Filter,
   Download,
-  Printer,
-  RotateCcw,
-  CheckCircle2,
-  AlertCircle,
-  FileText,
-  DollarSign,
-  Calendar,
   MessageSquare,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
-import type { Payment, Candidate } from '../../types';
+import type { Payment } from '../../types';
 import {
   formatINR,
   formatDate,
@@ -53,6 +44,7 @@ export const PaymentsPage: React.FC = () => {
   const [paymentToReverse, setPaymentToReverse] = useState<Payment | null>(null);
   const [isReversalModalOpen, setIsReversalModalOpen] = useState(false);
   const [reversalReason, setReversalReason] = useState('');
+  const [reversalError, setReversalError] = useState('');
 
   const candidates = db.getCandidatesWithStats();
   const payments = db.getPayments();
@@ -149,13 +141,14 @@ export const PaymentsPage: React.FC = () => {
     if (!paymentToReverse) return;
     if (!reversalReason.trim()) return;
 
+    setReversalError('');
     try {
       db.reversePayment(paymentToReverse.id, reversalReason.trim(), role);
       setIsReversalModalOpen(false);
       setPaymentToReverse(null);
       setReversalReason('');
     } catch (err: any) {
-      alert(err?.message || 'Error processing reversal');
+      setReversalError(err?.message || 'Error processing reversal');
     }
   };
 
@@ -690,12 +683,20 @@ export const PaymentsPage: React.FC = () => {
       {/* REVERSAL MODAL (ADMIN ONLY) */}
       <Modal
         isOpen={isReversalModalOpen}
-        onClose={() => setIsReversalModalOpen(false)}
+        onClose={() => {
+          setIsReversalModalOpen(false);
+          setReversalError('');
+        }}
         title="Payment Reversal Entry (Correction)"
         maxWidth="md"
       >
         {paymentToReverse && (
           <form onSubmit={handleReversalSubmit} className="space-y-4">
+            {reversalError && (
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold rounded-xl">
+                {reversalError}
+              </div>
+            )}
             <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-xl space-y-1">
               <div className="font-bold">Permanent Audit Trail:</div>
               <p>

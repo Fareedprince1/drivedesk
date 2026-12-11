@@ -13,6 +13,8 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowLeft,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../types';
@@ -20,16 +22,21 @@ import { BrandLockup } from '../components/common/BrandLockup';
 import { Button } from '../components/common/Button';
 
 export const Login: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'signin' | 'signup'>('signin');
+  const [activeTab, setActiveTab] = useState<'signin' | 'signup' | 'forgot'>('signin');
 
   // Sign In Form State
   const [signInEmail, setSignInEmail] = useState('');
   const [signInPassword, setSignInPassword] = useState('');
+  const [showSignInPassword, setShowSignInPassword] = useState(false);
+
+  // Forgot Password State
+  const [forgotEmail, setForgotEmail] = useState('');
 
   // Sign Up Form State
   const [signUpName, setSignUpName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
+  const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const [signUpRole, setSignUpRole] = useState<UserRole>('staff');
   const [signUpAdminEmail, setSignUpAdminEmail] = useState('');
 
@@ -41,7 +48,7 @@ export const Login: React.FC = () => {
   const [showSqlHelper, setShowSqlHelper] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
 
-  const { login, signup, loginAsDemo, allowDemoMode, isSupabaseConnected } = useAuth();
+  const { login, signup, requestPasswordReset, loginAsDemo, allowDemoMode, isSupabaseConnected } = useAuth();
   const navigate = useNavigate();
 
   const allowPublicAdminSignup =
@@ -79,8 +86,8 @@ export const Login: React.FC = () => {
     setSuccessMessage('');
     setRequiresConfirmation(false);
 
-    if (signUpPassword.length < 6) {
-      setErrorMessage('Password must be at least 6 characters long.');
+    if (signUpPassword.length < 8) {
+      setErrorMessage('Password must be at least 8 characters long.');
       return;
     }
 
@@ -107,6 +114,23 @@ export const Login: React.FC = () => {
       }
     } catch (err: any) {
       setErrorMessage(err?.message || 'An error occurred during registration');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+    setLoading(true);
+    try {
+      const res = await requestPasswordReset(forgotEmail);
+      if (res.success) {
+        setSuccessMessage(res.message || 'Password reset email sent!');
+      } else {
+        setErrorMessage(res.error || 'Failed to send reset link.');
+      }
     } finally {
       setLoading(false);
     }
@@ -203,9 +227,10 @@ export const Login: React.FC = () => {
               onClick={() => {
                 setActiveTab('signin');
                 setErrorMessage('');
+                setSuccessMessage('');
               }}
               className={`py-2 text-[12px] font-semibold rounded-[6px] transition cursor-pointer ${
-                activeTab === 'signin'
+                activeTab === 'signin' || activeTab === 'forgot'
                   ? 'bg-white text-[#071e40] border border-[#d5e1f0]'
                   : 'text-[#435878] hover:text-[#071e40]'
               }`}
@@ -217,6 +242,7 @@ export const Login: React.FC = () => {
               onClick={() => {
                 setActiveTab('signup');
                 setErrorMessage('');
+                setSuccessMessage('');
               }}
               className={`py-2 text-[12px] font-semibold rounded-[6px] transition cursor-pointer ${
                 activeTab === 'signup'
@@ -297,17 +323,41 @@ export const Login: React.FC = () => {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-semibold text-[#071e40]">Password</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[12px] font-semibold text-[#071e40]">Password</label>
+                  {isSupabaseConnected && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMessage('');
+                        setSuccessMessage('');
+                        setForgotEmail(signInEmail);
+                        setActiveTab('forgot');
+                      }}
+                      className="text-[11px] font-semibold text-[#042d65] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <KeyRound className="w-4 h-4 absolute left-3 top-3 text-[#435878]" />
                   <input
-                    type="password"
+                    type={showSignInPassword ? 'text' : 'password'}
                     required
                     value={signInPassword}
                     onChange={(e) => setSignInPassword(e.target.value)}
                     placeholder="••••••••••"
-                    className="dd-input w-full pl-9 pr-3"
+                    className="dd-input w-full pl-9 pr-10"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowSignInPassword((p) => !p)}
+                    aria-label={showSignInPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-2.5 p-1 text-[#435878] hover:text-[#042d65] cursor-pointer"
+                  >
+                    {showSignInPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
@@ -315,6 +365,46 @@ export const Login: React.FC = () => {
                 {loading ? 'Authenticating...' : 'Sign In with Email'}
                 {!loading && <ArrowRight className="w-4 h-4" />}
               </Button>
+            </form>
+          )}
+
+          {/* TAB 3: FORGOT PASSWORD FORM */}
+          {activeTab === 'forgot' && (
+            <form onSubmit={handleForgotPassword} className="flex flex-col gap-3.5">
+              <p className="text-[12px] text-[#435878] leading-[1.45]">
+                Enter your registered work email address and we will send you a password reset link.
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[12px] font-semibold text-[#071e40]">Registered Work Email</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 absolute left-3 top-3 text-[#435878]" />
+                  <input
+                    type="email"
+                    required
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="kavya@drive.example"
+                    className="dd-input w-full pl-9 pr-3"
+                  />
+                </div>
+              </div>
+
+              <Button type="submit" variant="primary" fullWidth disabled={loading}>
+                {loading ? 'Sending Reset Link...' : 'Send Password Reset Email'}
+                {!loading && <ArrowRight className="w-4 h-4" />}
+              </Button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMessage('');
+                  setSuccessMessage('');
+                  setActiveTab('signin');
+                }}
+                className="text-[12px] font-semibold text-[#042d65] hover:underline self-center cursor-pointer pt-1"
+              >
+                ← Back to Sign In
+              </button>
             </form>
           )}
 
@@ -345,25 +435,33 @@ export const Login: React.FC = () => {
                     required
                     value={signUpEmail}
                     onChange={(e) => setSignUpEmail(e.target.value)}
-                    placeholder="owner@gemdrivingschool.in"
+                    placeholder="owner@gymdrivingschool.in"
                     className="dd-input w-full pl-9 pr-3"
                   />
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-semibold text-[#071e40]">Password (min 6 chars)</label>
+                <label className="text-[12px] font-semibold text-[#071e40]">Password (min 8 chars)</label>
                 <div className="relative">
                   <KeyRound className="w-4 h-4 absolute left-3 top-3 text-[#435878]" />
                   <input
-                    type="password"
+                    type={showSignUpPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={8}
                     value={signUpPassword}
                     onChange={(e) => setSignUpPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="dd-input w-full pl-9 pr-3"
+                    className="dd-input w-full pl-9 pr-10"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowSignUpPassword((p) => !p)}
+                    aria-label={showSignUpPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-2.5 p-1 text-[#435878] hover:text-[#042d65] cursor-pointer"
+                  >
+                    {showSignUpPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
@@ -419,7 +517,7 @@ export const Login: React.FC = () => {
                       required
                       value={signUpAdminEmail}
                       onChange={(e) => setSignUpAdminEmail(e.target.value)}
-                      placeholder="admin@gemdrivingschool.in"
+                      placeholder="admin@gymdrivingschool.in"
                       className="dd-input w-full px-3"
                     />
                   </div>

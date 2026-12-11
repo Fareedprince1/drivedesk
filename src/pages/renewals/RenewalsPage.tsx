@@ -16,7 +16,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
-import { formatDate, getTodayIST, getTelUrl, getWhatsAppUrl } from '../../lib/formatters';
+import { formatDate, getTodayIST, formatDateIST, getTelUrl, getWhatsAppUrl } from '../../lib/formatters';
 import { useAuth } from '../../context/AuthContext';
 import { Modal } from '../../components/common/Modal';
 import { Badge } from '../../components/common/Badge';
@@ -151,7 +151,7 @@ export const RenewalsPage: React.FC = () => {
     // Default new expiry date suggestion (e.g. 5 years from today if empty)
     const suggested = new Date();
     suggested.setFullYear(suggested.getFullYear() + 5);
-    setNewExpiryDate(suggested.toISOString().split('T')[0]);
+    setNewExpiryDate(formatDateIST(suggested));
     setCompleteLicenceNo(rc.licence_number || '');
     setCompleteNotes(rc.notes || '');
     setCompleteError('');
@@ -802,7 +802,7 @@ export const RenewalsPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Full name *</label>
+                <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Full name *</label>
                 <input
                   type="text"
                   required
@@ -813,7 +813,7 @@ export const RenewalsPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Mobile number *</label>
+                <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Mobile number *</label>
                 <input
                   type="tel"
                   required
@@ -827,7 +827,7 @@ export const RenewalsPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Source</label>
+                <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Source</label>
                 <select
                   value={newEntryForm.source}
                   onChange={(e) =>
@@ -845,10 +845,10 @@ export const RenewalsPage: React.FC = () => {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[12px] font-semibold text-[#071e40]">
+                  <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200">
                     Current expiry date (if known)
                   </label>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#435878] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#435878] dark:text-slate-400 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={newEntryForm.expiry_unknown}
@@ -881,7 +881,7 @@ export const RenewalsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Follow-up date</label>
+              <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Follow-up date</label>
               <input
                 type="date"
                 value={newEntryForm.follow_up_date}
@@ -891,7 +891,7 @@ export const RenewalsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-[#071e40] mb-1">Notes</label>
+              <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">Notes</label>
               <input
                 type="text"
                 placeholder="Customer requested help by phone."
@@ -911,16 +911,16 @@ export const RenewalsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsNewEntryOpen(false)}
-                className="px-4 py-2.5 rounded-[10px] bg-white border border-[#d5e1f0] text-[#042d65] text-[13px] font-semibold hover:bg-[#f4f7fc] cursor-pointer"
+                className="px-4 py-2.5 rounded-[10px] bg-white dark:bg-slate-800 border border-[#d5e1f0] dark:border-slate-700 text-[#042d65] dark:text-slate-200 text-[13px] font-semibold hover:bg-[#f4f7fc] dark:hover:bg-slate-700 cursor-pointer"
               >
                 Cancel
               </button>
             </div>
           </form>
 
-          <div className="md:col-span-4 bg-[#dde9f8] border border-[#c6daf6] rounded-[12px] p-4 space-y-2">
-            <h4 className="text-[15px] font-semibold text-[#071e40]">Before you save</h4>
-            <p className="text-[12px] text-[#435878] leading-[1.45]">
+          <div className="md:col-span-4 bg-[#dde9f8] dark:bg-slate-800 border border-[#c6daf6] dark:border-slate-700 rounded-[12px] p-4 space-y-2">
+            <h4 className="text-[15px] font-semibold text-[#071e40] dark:text-white">Before you save</h4>
+            <p className="text-[12px] text-[#435878] dark:text-slate-300 leading-[1.45]">
               Search by mobile number first. If a renewal is already open, use that case to avoid duplicates.
             </p>
           </div>

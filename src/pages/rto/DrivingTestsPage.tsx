@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Calendar,
@@ -11,22 +11,17 @@ import {
   AlertTriangle,
   Award,
   FileText,
-  ChevronRight,
   Phone,
   MessageSquare,
-  Sparkles,
   Car,
   Bike,
-  User,
   ArrowRight,
-  RefreshCw,
   ExternalLink,
   Kanban,
   Table as TableIcon,
   HelpCircle,
   Clock3,
   CalendarCheck,
-  Building,
   CheckCircle,
   Trash2,
 } from 'lucide-react';
@@ -132,7 +127,7 @@ export const DrivingTestsPage: React.FC = () => {
   const [scheduleForm, setScheduleForm] = useState({
     testDate: '',
     testTime: '10:00',
-    rtoOffice: 'Indiranagar RTO (KA-03)',
+    rtoOffice: 'Ballari RTO (KA-34)',
     remarks: '',
   });
 
@@ -164,7 +159,7 @@ export const DrivingTestsPage: React.FC = () => {
   const [newTestStage, setNewTestStage] = useState<RTOStage>('test_booked');
   const [newTestDate, setNewTestDate] = useState(getTodayIST());
   const [newTestTime, setNewTestTime] = useState('10:00');
-  const [newTestOffice, setNewTestOffice] = useState('Indiranagar RTO (KA-03)');
+  const [newTestOffice, setNewTestOffice] = useState('Ballari RTO (KA-34)');
   const [newTestLLNumber, setNewTestLLNumber] = useState('');
   const [newTestRemarks, setNewTestRemarks] = useState('');
 
@@ -298,7 +293,7 @@ export const DrivingTestsPage: React.FC = () => {
     setScheduleForm({
       testDate: item.rto.test_date || today,
       testTime: item.rto.test_time || '10:00',
-      rtoOffice: 'Indiranagar RTO (KA-03)',
+      rtoOffice: 'Ballari RTO (KA-34)',
       remarks: item.rto.remarks || '',
     });
     setScheduleModalOpen(true);
@@ -424,7 +419,7 @@ export const DrivingTestsPage: React.FC = () => {
     setNewTestTime('10:00');
     setNewTestType('4-Wheeler (Car) DL Test');
     setNewTestStage('test_booked');
-    setNewTestOffice('Indiranagar RTO (KA-03)');
+    setNewTestOffice('Ballari RTO (KA-34)');
     setNewTestRemarks('');
     setNewTestModalOpen(true);
   };
@@ -1279,7 +1274,7 @@ export const DrivingTestsPage: React.FC = () => {
                   type="text"
                   value={scheduleForm.rtoOffice}
                   onChange={(e) => setScheduleForm({ ...scheduleForm, rtoOffice: e.target.value })}
-                  placeholder="e.g. Indiranagar RTO Track (KA-03)"
+                  placeholder="e.g. Ballari RTO Track (KA-34)"
                   className="w-full text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-white"
                 />
               </div>
@@ -1665,7 +1660,7 @@ export const DrivingTestsPage: React.FC = () => {
                     type="text"
                     value={newTestOffice}
                     onChange={(e) => setNewTestOffice(e.target.value)}
-                    placeholder="e.g. Indiranagar RTO (KA-03)"
+                    placeholder="e.g. Ballari RTO (KA-34)"
                     className="w-full text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-white"
                   />
                 </div>

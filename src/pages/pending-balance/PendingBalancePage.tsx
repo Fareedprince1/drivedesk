@@ -6,16 +6,10 @@ import {
   MessageSquare,
   Phone,
   Search,
-  Filter,
-  ArrowUpDown,
   FileText,
-  Calendar,
-  Clock,
-  ChevronRight,
-  TrendingDown,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
-import { formatINR, formatDate, formatTime12, formatPhone, getWhatsAppUrl, getTelUrl } from '../../lib/formatters';
+import { formatINR, formatDate, formatTime12, formatPhone, getTodayIST, addDaysYMD, getWhatsAppUrl, getTelUrl } from '../../lib/formatters';
 import { Modal } from '../../components/common/Modal';
 import { useAuth } from '../../context/AuthContext';
 
@@ -25,8 +19,8 @@ export const PendingBalancePage: React.FC = () => {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [minAmountFilter, setMinAmountFilter] = useState<number>(0);
-  const [sortBy, setSortBy] = useState<'balance' | 'name' | 'days'>('balance');
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [sortBy] = useState<'balance' | 'name' | 'days'>('balance');
+  const [sortOrder] = useState<'desc' | 'asc'>('desc');
 
   // Follow-up Note Modal
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
@@ -73,7 +67,7 @@ export const PendingBalancePage: React.FC = () => {
   const handleOpenNoteModal = (cand: any) => {
     setSelectedCandidate(cand);
     setNoteText(`Follow-up for pending fee balance of ${formatINR(cand.stats?.balance || 0)}`);
-    setFollowUpDate(new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0]);
+    setFollowUpDate(addDaysYMD(getTodayIST(), 2));
     setIsNoteModalOpen(true);
   };
 

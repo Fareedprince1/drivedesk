@@ -122,12 +122,42 @@ export function getTelUrl(mobile: string): string {
 }
 
 /**
+ * Format any Date object into YYYY-MM-DD in IST (Asia/Kolkata)
+ */
+export function formatDateIST(date: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+}
+
+/**
+ * Add delta days to a YYYY-MM-DD date string safely without UTC shift
+ */
+export function addDaysYMD(baseYMD: string, days: number): string {
+  const parts = baseYMD.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return formatDateIST(new Date(Date.now() + days * 86400000));
+  }
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
  * Today's date in YYYY-MM-DD format (IST)
  */
 export function getTodayIST(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return formatDateIST(new Date());
 }

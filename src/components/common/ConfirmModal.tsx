@@ -32,7 +32,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
               variant === 'danger'
                 ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
-                : 'bg-[#dde9f8] text-[#042d65]'
+                : 'bg-[#dde9f8] text-[#042d65] dark:bg-slate-800 dark:text-teal-300'
             }`}
           >
             <AlertTriangle className="w-5 h-5" />

@@ -29,10 +29,10 @@ import type {
   OfferBenefitType,
   SchoolVideoItem,
   RenewalCase,
-  RenewalFollowUpStatus,
   RenewalHistoryEntry,
 } from '../types';
 import { supabase } from './supabase';
+import { getTodayIST, addDaysYMD } from './formatters';
 import { DEFAULT_LANDING_CONFIG, DEFAULT_OFFERS, DEFAULT_VIDEOS } from '../data/landingData';
 
 export function normalizeSource(source?: string | null): AttributionSource {
@@ -99,7 +99,7 @@ const STORAGE_KEYS = {
 export const DEFAULT_SETTINGS: SchoolSettings = {
   id: 1,
   school_name: 'Gym Driving School',
-  address: 'Indiranagar, Bengaluru, Karnataka 560038',
+  address: 'Ballari, Karnataka 583101',
   phone: '+91 98450 12345',
   gst_number: '',
   receipt_footer_text: 'Thank you for choosing Gym Driving School. Safe driving begins here! Terms & conditions apply.',
@@ -641,7 +641,7 @@ function generateSeedCandidatesAndData() {
       test_result: cd.status === 'completed' ? 'pass' : 'pending',
       licence_number: cd.status === 'completed' ? `DL012026${1000 + index}` : undefined,
       licence_received_date: cd.status === 'completed' ? '2026-09-28' : undefined,
-      remarks: 'Documents verified at Indiranagar RTO.',
+      remarks: 'Documents verified at Ballari RTO.',
       created_at: '2026-09-01T10:00:00Z',
       updated_at: '2026-09-01T10:00:00Z',
     });
@@ -1658,6 +1658,9 @@ class DriveDeskStorage {
   }
 
   saveOffers(offers: LandingOfferConfig[], role: UserRole = 'admin', dispatch = true): LandingOfferConfig[] {
+    if (role !== 'admin') {
+      throw new Error('Only Admin can update offers.');
+    }
     const now = new Date().toISOString();
     const normalized = offers.map((o) => ({
       ...o,
@@ -2234,7 +2237,7 @@ class DriveDeskStorage {
           ...row,
           candidate_id: candidate_id || '',
           test_type: test_type || '4-Wheeler (Car) DL Test',
-          rto_office: rto_office || 'Indiranagar RTO (KA-03)',
+          rto_office: rto_office || 'Ballari RTO (KA-34)',
           remarks,
         };
       });
@@ -3051,7 +3054,7 @@ class DriveDeskStorage {
       );
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayIST();
     const matchedPkg = this.matchPackageForEnquiry(enquiry, options?.packageId);
     const originalFee = matchedPkg.fee;
 
@@ -3159,6 +3162,9 @@ class DriveDeskStorage {
       campaign?: string;
     }
   ): Candidate {
+    if (options?.linkedEnrollmentId && role !== 'admin') {
+      throw new Error('Only Admin can confirm and apply friend/family enrolment pairing discounts.');
+    }
     const enquiry = this.getEnquiryById(id);
     if (!enquiry) throw new Error('Enquiry not found');
 
@@ -3198,6 +3204,9 @@ class DriveDeskStorage {
       campaign?: string;
     }
   ): Promise<Candidate> {
+    if (options?.linkedEnrollmentId && role !== 'admin') {
+      throw new Error('Only Admin can confirm and apply friend/family enrolment pairing discounts.');
+    }
     const enquiry = this.getEnquiryById(id);
     if (!enquiry) throw new Error('Enquiry not found');
 
@@ -3313,7 +3322,7 @@ class DriveDeskStorage {
 
     let is_expired = false;
     if (enrollment.expiry_date) {
-      const today = new Date().toISOString().split('T')[0];
+      const today = getTodayIST();
       is_expired = enrollment.expiry_date < today;
     }
 
@@ -3427,9 +3436,7 @@ class DriveDeskStorage {
     let expiryDate: string | null = null;
     const validityDays = selectedPkg?.validity_days || settings.default_package_validity_days;
     if (validityDays) {
-      const d = new Date(packageSelection.start_date);
-      d.setDate(d.getDate() + validityDays);
-      expiryDate = d.toISOString().split('T')[0];
+      expiryDate = addDaysYMD(packageSelection.start_date, validityDays);
     }
 
     const normalizedSource = normalizeSource(
@@ -3771,9 +3778,7 @@ class DriveDeskStorage {
     let expiryDate: string | null = null;
     const validityDays = selectedPkg?.validity_days || settings.default_package_validity_days;
     if (validityDays) {
-      const d = new Date(packageSelection.start_date);
-      d.setDate(d.getDate() + validityDays);
-      expiryDate = d.toISOString().split('T')[0];
+      expiryDate = addDaysYMD(packageSelection.start_date, validityDays);
     }
 
     const newEnrollment: Enrollment = {
@@ -3846,7 +3851,7 @@ class DriveDeskStorage {
       remarks: data.remarks || '',
       is_reversal: false,
       reverses_payment_id: null,
-      created_by: this.activeUserId || null,
+      created_by: this.activeUserId || undefined,
       created_at: new Date().toISOString(),
     };
 
@@ -3890,14 +3895,14 @@ class DriveDeskStorage {
       enrollment_id: original.enrollment_id,
       candidate_id: original.candidate_id,
       amount: original.amount,
-      payment_date: new Date().toISOString().split('T')[0],
+      payment_date: getTodayIST(),
       mode: original.mode,
       receipt_number: receiptNumber,
       remarks: `Reversal: ${reason}`,
       is_reversal: true,
       reverses_payment_id: original.id,
       reversal_reason: reason,
-      created_by: this.activeUserId || null,
+      created_by: this.activeUserId || undefined,
       created_at: new Date().toISOString(),
     };
 
@@ -4284,7 +4289,7 @@ class DriveDeskStorage {
     const newApp: Appointment = {
       ...data,
       id: generateUUID(),
-      created_by: this.activeUserId || null,
+      created_by: this.activeUserId || undefined,
       deleted_at: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -4723,20 +4728,20 @@ class DriveDeskStorage {
       );
     }
 
-    const startDateObj = new Date(params.start_date);
-    let currentDate = new Date(startDateObj);
+    let dayOffset = 0;
     let attempts = 0;
     const maxDaysToScan = 60; // scan up to 60 days to fill the requested classes
 
     while (booked.length < params.num_classes && attempts < maxDaysToScan) {
       attempts++;
-      const dateStr = currentDate.toISOString().split('T')[0];
-      const dayOfWeek = currentDate.getDay();
+      const dateStr = addDaysYMD(params.start_date, dayOffset);
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 
       // Check if day is selected (if weekday filter given)
       if (params.selected_weekdays && params.selected_weekdays.length > 0) {
         if (!params.selected_weekdays.includes(dayOfWeek)) {
-          currentDate.setDate(currentDate.getDate() + 1);
+          dayOffset += 1;
           continue;
         }
       }
@@ -4773,7 +4778,7 @@ class DriveDeskStorage {
         skipped.push({ date: dateStr, reason: validation.reason || 'Slot occupied' });
       }
 
-      currentDate.setDate(currentDate.getDate() + 1);
+      dayOffset += 1;
     }
 
     return { booked, skipped };
@@ -4784,7 +4789,7 @@ class DriveDeskStorage {
     const candidates = this.getCandidates();
     const payments = this.getPayments();
     const appointments = this.getAppointments();
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayIST();
 
     const result = candidates
       .map((c) => {
@@ -5022,7 +5027,7 @@ class DriveDeskStorage {
 
   getInstructorStats(instructorId: string, monthKey?: string) {
     const appointments = this.getAppointments();
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayIST();
 
     const instApps = appointments.filter((a) => a.instructor_id === instructorId && !a.deleted_at);
     const todayCount = instApps.filter((a) => a.appointment_date === today).length;

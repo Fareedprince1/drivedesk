@@ -3,21 +3,17 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
   UserPlus,
-  Filter,
   ArrowUpDown,
   Phone,
   MessageSquare,
   ChevronRight,
-  User,
   Users,
   Plus,
-  CheckCircle2,
-  AlertCircle,
   Trash2,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import type { CandidateWithStats } from '../../types';
-import { formatINR, formatPhone, formatDate, getWhatsAppUrl, getTelUrl } from '../../lib/formatters';
+import { formatINR, formatPhone, getWhatsAppUrl, getTelUrl } from '../../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../../components/common/Badge';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { AddCandidateModal } from './AddCandidateModal';

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import type { VideoOrientation } from '../../types';
 
@@ -36,14 +36,35 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
   const numStr = String(order).padStart(2, '0');
   const isPortrait = orientation === 'portrait';
   const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState(false);
 
   useEffect(() => {
     if (!autoPlayPreview || !isDirectVideoFile(videoUrl)) return;
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true);
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [autoPlayPreview, videoUrl]);
+
+  useEffect(() => {
+    if (!inView || !autoPlayPreview || !isDirectVideoFile(videoUrl)) return;
     const el = videoElRef.current;
     if (!el) return;
     el.muted = true;
     el.play().catch(() => {});
-  }, [autoPlayPreview, videoUrl]);
+  }, [inView, autoPlayPreview, videoUrl]);
 
   const aspectClass = !enforceAspectRatio
     ? isPortrait
@@ -56,17 +77,18 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
   if (autoPlayPreview && isDirectVideoFile(videoUrl)) {
     return (
       <div
+        ref={containerRef}
         className={`relative overflow-hidden rounded-[10px] border border-[#d5e1f0] bg-[#071e40] select-none ${aspectClass}`}
       >
         <video
           ref={videoElRef}
-          src={videoUrl}
+          src={inView ? videoUrl : undefined}
           poster={posterUrl}
-          autoPlay
+          autoPlay={inView}
           muted
           loop
           playsInline
-          preload="auto"
+          preload={inView ? 'metadata' : 'none'}
           disablePictureInPicture
           onCanPlay={(e) => {
             if (e.currentTarget.paused) {

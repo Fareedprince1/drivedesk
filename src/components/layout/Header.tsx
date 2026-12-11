@@ -11,6 +11,7 @@ import {
   Bell,
   RefreshCw,
   CheckCircle2,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { db } from '../../lib/storage';
@@ -19,6 +20,7 @@ import { formatDate } from '../../lib/formatters';
 interface HeaderProps {
   onToggleMobileMenu?: () => void;
   onOpenSearch?: () => void;
+  onOpenChangePassword?: () => void;
 }
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -37,7 +39,11 @@ const ROUTE_TITLES: Record<string, string> = {
   '/settings': 'Settings',
 };
 
-export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch }) => {
+export const Header: React.FC<HeaderProps> = ({
+  onToggleMobileMenu,
+  onOpenSearch,
+  onOpenChangePassword,
+}) => {
   const { user, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -108,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch
             className="w-full flex items-center justify-between px-3 py-1.5 text-[12px] text-[#435878] dark:text-slate-400 bg-[#f4f7fc] dark:bg-slate-800 hover:bg-[#dde9f8]/60 rounded-[8px] border border-[#d5e1f0] dark:border-slate-700 transition cursor-pointer"
           >
             <div className="flex items-center gap-2 truncate">
-              <Search className="w-3.5 h-3.5 text-[#042d65] shrink-0" />
+              <Search className="w-3.5 h-3.5 text-[#042d65] dark:text-teal-300 shrink-0" />
               <span className="truncate">Search candidates, mobile, vehicles...</span>
             </div>
             <kbd className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#435878] bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-700 rounded">
@@ -128,12 +134,12 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch
             <Search className="w-4 h-4" />
           </button>
 
-          <span className="hidden sm:inline-flex items-center gap-1.5 bg-[#dde9f8] text-[#042d65] border border-[#c6daf6] px-2.5 py-1 rounded-[6px] text-[11px] font-semibold">
+          <span className="hidden sm:inline-flex items-center gap-1.5 bg-[#dde9f8] dark:bg-slate-800 text-[#042d65] dark:text-teal-300 border border-[#c6daf6] dark:border-slate-700 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold">
             <CheckCircle2 className="w-3 h-3" />
             Sync complete
           </span>
 
-          <span className="hidden xl:inline text-[12px] font-medium text-[#435878]">
+          <span className="hidden xl:inline text-[12px] font-medium text-[#435878] dark:text-slate-400">
             {todayFormatted}
           </span>
 
@@ -146,7 +152,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch
                 setTimeout(() => setCopiedAdminEmail(false), 2000);
               }}
               title="Copy Admin Email to share with Staff members"
-              className="hidden xl:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#042d65] bg-[#f4f7fc] border border-[#d5e1f0] rounded-[6px] hover:bg-[#dde9f8] transition cursor-pointer"
+              className="hidden xl:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#042d65] dark:text-teal-300 bg-[#f4f7fc] dark:bg-slate-800 border border-[#d5e1f0] dark:border-slate-700 rounded-[6px] hover:bg-[#dde9f8] dark:hover:bg-slate-700 transition cursor-pointer"
             >
               {copiedAdminEmail ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
               <span>{copiedAdminEmail ? 'Copied!' : 'Admin Email'}</span>
@@ -174,9 +180,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setNotifOpen(false)} />
                   <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-[12px] bg-white dark:bg-slate-900 border border-[#d5e1f0] dark:border-slate-800 shadow-xl z-40 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-[#d5e1f0] dark:border-slate-800 flex items-center justify-between bg-[#f4f7fc]">
+                    <div className="px-4 py-3 border-b border-[#d5e1f0] dark:border-slate-800 flex items-center justify-between bg-[#f4f7fc] dark:bg-slate-800/80">
                       <div className="flex items-center gap-2">
-                        <RefreshCw className="w-4 h-4 text-[#042d65]" />
+                        <RefreshCw className="w-4 h-4 text-[#042d65] dark:text-teal-300" />
                         <span className="text-[11px] font-bold text-[#071e40] dark:text-white uppercase tracking-wider">
                           Licence Renewal Alerts
                         </span>
@@ -187,7 +193,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch
                           setNotifOpen(false);
                           navigate('/renewals');
                         }}
-                        className="text-[11px] font-semibold text-[#042d65] hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-[#042d65] dark:text-teal-300 hover:underline cursor-pointer"
                       >
                         View All
                       </button>
@@ -263,6 +269,19 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu, onOpenSearch
                 </>
               )}
             </div>
+          )}
+
+          {/* Change Password (Admin & Staff) */}
+          {onOpenChangePassword && (
+            <button
+              type="button"
+              onClick={onOpenChangePassword}
+              title="Change Password"
+              aria-label="Change password"
+              className="p-2 rounded-[8px] text-[#435878] dark:text-slate-400 hover:text-[#042d65] dark:hover:text-teal-300 hover:bg-[#f4f7fc] dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              <KeyRound className="w-4 h-4" />
+            </button>
           )}
 
           {/* Theme Toggle */}

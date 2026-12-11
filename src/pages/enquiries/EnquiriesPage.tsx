@@ -10,11 +10,8 @@ import {
   Archive,
   Trash2,
   ExternalLink,
-  Filter,
   PlusCircle,
-  AlertCircle,
   FileText,
-  Send,
   UserPlus,
   RefreshCw,
   Tag,
@@ -53,6 +50,7 @@ export const EnquiriesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [notesModalEnquiry, setNotesModalEnquiry] = useState<Enquiry | null>(null);
   const [staffNotes, setStaffNotes] = useState('');
+  const [pageError, setPageError] = useState('');
 
   // Manual Lead Modal State (Phone / Walk-in / Campaign)
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -157,11 +155,12 @@ export const EnquiriesPage: React.FC = () => {
   // Start / Open Licence Renewal Case Handler (1-to-1 idempotent)
   const handleStartRenewal = (enquiry: Enquiry) => {
     try {
+      setPageError('');
       const renewalCase = db.startRenewalFromEnquiry(enquiry.id, role);
       setRefreshKey((k) => k + 1);
       navigate(`/renewals?caseId=${renewalCase.id}`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Unable to start renewal case.');
+      setPageError(err instanceof Error ? err.message : 'Unable to start renewal case.');
     }
   };
 
@@ -353,6 +352,14 @@ export const EnquiriesPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {pageError && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between">
+          <span>{pageError}</span>
+          <button type="button" onClick={() => setPageError('')} className="underline ml-3 cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Page Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -898,7 +905,7 @@ export const EnquiriesPage: React.FC = () => {
                   </div>
                 )}
 
-                {selectedOfferObj?.benefit_type === 'fixed_discount' && (
+                {isAdmin && selectedOfferObj?.benefit_type === 'fixed_discount' && (
                   <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-2">
                     <label className="block text-xs font-bold text-indigo-900 dark:text-indigo-200">
                       Pair With Friend / Family Enrolment (Optional now, or link later)
@@ -910,7 +917,7 @@ export const EnquiriesPage: React.FC = () => {
                     >
                       <option value="">Link later from Candidate Detail</option>
                       {candidatesList
-                        .filter((c) => c.active_enrollment)
+                        .filter((c) => c.active_enrollment && !c.active_enrollment.linked_enrollment_id)
                         .map((c) => (
                           <option key={c.id} value={c.active_enrollment!.id}>
                             {c.full_name} ({c.mobile}) — {c.active_enrollment!.package_name}
@@ -923,7 +930,8 @@ export const EnquiriesPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Fee Breakdown Snapshot Card */}
+                {/* Fee Breakdown Snapshot Card (Admin only) */}
+                {isAdmin && (
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
                   <div className="flex justify-between">
                     <span className="text-slate-500">Original Package Fee:</span>
@@ -949,6 +957,7 @@ export const EnquiriesPage: React.FC = () => {
                     </p>
                   )}
                 </div>
+                )}
 
                 {/* Attribution Confirmation */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

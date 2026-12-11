@@ -5,6 +5,7 @@ import { Header } from './Header';
 import { MobileNav } from './MobileNav';
 import { MobileDrawer } from './MobileDrawer';
 import { GlobalSearchModal } from '../common/GlobalSearchModal';
+import { ChangePasswordModal } from '../common/ChangePasswordModal';
 import { Plus, UserPlus, CalendarPlus, CreditCard } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -12,6 +13,7 @@ export const AppLayout: React.FC = () => {
   const { isAdmin } = useAuth();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -26,6 +28,7 @@ export const AppLayout: React.FC = () => {
           <Header
             onToggleMobileMenu={() => setMobileDrawerOpen(true)}
             onOpenSearch={() => setSearchOpen(true)}
+            onOpenChangePassword={() => setChangePasswordOpen(true)}
           />
 
           <main className="dd-portal flex-1 p-4 sm:p-6 lg:p-8 max-w-[1360px] mx-auto w-full">
@@ -38,6 +41,7 @@ export const AppLayout: React.FC = () => {
       <MobileDrawer
         isOpen={mobileDrawerOpen}
         onClose={() => setMobileDrawerOpen(false)}
+        onOpenChangePassword={() => setChangePasswordOpen(true)}
       />
 
       {/* Mobile Bottom Navigation */}
@@ -47,6 +51,12 @@ export const AppLayout: React.FC = () => {
       <GlobalSearchModal
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
+      />
+
+      {/* Account Password Modal (Admin & Staff) */}
+      <ChangePasswordModal
+        isOpen={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
       />
 
       {/* Floating Action Button (FAB) */}

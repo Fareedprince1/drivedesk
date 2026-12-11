@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { LandingOfferConfig, RenewalCase } from '../types';
 import { db } from '../lib/storage';
-import { formatINR, formatDate, formatTime12, formatPhone, getWhatsAppUrl, getTodayIST } from '../lib/formatters';
+import { formatINR, formatDate, formatTime12, formatPhone, getWhatsAppUrl, getTodayIST, addDaysYMD } from '../lib/formatters';
 import { Badge, getStatusBadgeVariant } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
@@ -140,7 +140,7 @@ export const Dashboard: React.FC = () => {
   const thisMonthNet = thisMonthCollection - thisMonthTotalExpense;
 
   const upcomingTests = rtoList.filter((r) => r.test_date && r.test_date >= today);
-  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const tomorrowStr = addDaysYMD(today, 1);
   const testsTomorrow = rtoList.filter((r) => r.test_date === tomorrowStr);
 
   const instructorsAvailable = instructors.filter((i) => i.status === 'active').length;
@@ -154,7 +154,7 @@ export const Dashboard: React.FC = () => {
   const contactedEnquiriesCount = enquiries.filter((e) => e.status === 'contacted').length;
 
   const expiringVehicles = vehicles.filter((v) => {
-    const thirtyDaysLater = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+    const thirtyDaysLater = addDaysYMD(today, 30);
     return (
       (v.insurance_expiry && v.insurance_expiry <= thirtyDaysLater) ||
       (v.pollution_expiry && v.pollution_expiry <= thirtyDaysLater) ||
@@ -736,20 +736,20 @@ export const Dashboard: React.FC = () => {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-[#042d65]" />
+                  <Tag className="w-4 h-4 text-[#042d65] dark:text-teal-300" />
                   <h3 className="text-[15px] font-semibold text-[#071e40] dark:text-white">Website Offers</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate('/settings?tab=offers')}
-                  className="text-[12px] font-semibold text-[#042d65] hover:underline cursor-pointer"
+                  className="text-[12px] font-semibold text-[#042d65] dark:text-teal-300 hover:underline cursor-pointer"
                 >
                   Edit
                 </button>
               </div>
 
-              <div className="flex items-center justify-between p-2.5 rounded-[8px] bg-[#f4f7fc] border border-[#d5e1f0]">
-                <span className="text-[12px] font-semibold text-[#071e40]">Show Offers Section</span>
+              <div className="flex items-center justify-between p-2.5 rounded-[8px] bg-[#f4f7fc] dark:bg-slate-800 border border-[#d5e1f0] dark:border-slate-700">
+                <span className="text-[12px] font-semibold text-[#071e40] dark:text-slate-100">Show Offers Section</span>
                 <button
                   type="button"
                   role="switch"
@@ -779,11 +779,11 @@ export const Dashboard: React.FC = () => {
                   return (
                     <div
                       key={offer.id}
-                      className="flex items-center justify-between gap-2 p-2 rounded-[8px] border border-[#d5e1f0]"
+                      className="flex items-center justify-between gap-2 p-2 rounded-[8px] border border-[#d5e1f0] dark:border-slate-800"
                     >
                       <div className="min-w-0">
-                        <p className="text-[12px] font-medium text-[#071e40] truncate">{offer.title}</p>
-                        <p className="text-[10px] text-[#435878]">
+                        <p className="text-[12px] font-medium text-[#071e40] dark:text-slate-100 truncate">{offer.title}</p>
+                        <p className="text-[10px] text-[#435878] dark:text-slate-400">
                           {isLive ? 'Published' : 'Draft'} · {offer.badge}
                         </p>
                       </div>
@@ -833,7 +833,7 @@ export const Dashboard: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
+                <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">
                   Completion Date *
                 </label>
                 <input
@@ -845,7 +845,7 @@ export const Dashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
+                <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">
                   New Licence Expiry Date *
                 </label>
                 <input
@@ -859,7 +859,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
+              <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">
                 Licence Number (Optional)
               </label>
               <input
@@ -872,7 +872,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-[#071e40] mb-1">
+              <label className="block text-[12px] font-semibold text-[#071e40] dark:text-slate-200 mb-1">
                 Completion Notes
               </label>
               <textarea

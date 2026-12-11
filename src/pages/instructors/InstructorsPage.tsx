@@ -2,22 +2,11 @@ import React, { useState, useMemo } from 'react';
 import {
   GraduationCap,
   Plus,
-  Calendar,
-  Phone,
-  Car,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Users,
-  Search,
-  Edit2,
   CalendarDays,
-  ArrowRight,
-  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
-import type { Instructor, InstructorLeave } from '../../types';
+import type { Instructor } from '../../types';
 import {
   formatDate,
   formatTime12,
@@ -56,6 +45,7 @@ export const InstructorsPage: React.FC = () => {
   const [leaveReason, setLeaveReason] = useState('');
 
   const [dataVersion, setDataVersion] = useState(0);
+  const [deleteError, setDeleteError] = useState('');
 
   const instructors = useMemo(() => db.getInstructors(), [dataVersion]);
   const vehicles = useMemo(() => db.getVehicles(), [dataVersion]);
@@ -194,6 +184,15 @@ export const InstructorsPage: React.FC = () => {
           </button>
         )}
       </div>
+
+      {deleteError && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between">
+          <span>{deleteError}</span>
+          <button type="button" onClick={() => setDeleteError('')} className="underline ml-3 cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Main Grid or Empty State */}
       {instructors.length === 0 ? (
@@ -687,13 +686,14 @@ export const InstructorsPage: React.FC = () => {
         onConfirm={() => {
           if (!confirmDeleteInst) return;
           try {
+            setDeleteError('');
             db.deleteInstructor(confirmDeleteInst.id, role);
             setDataVersion((v) => v + 1);
             if (selectedInstructorId === confirmDeleteInst.id) {
               setSelectedInstructorId('');
             }
           } catch (err: any) {
-            alert(`Could not delete instructor: ${err?.message || err}`);
+            setDeleteError(`Could not delete instructor: ${err?.message || err}`);
           }
         }}
         title="Remove Instructor"

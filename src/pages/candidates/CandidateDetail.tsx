@@ -66,12 +66,15 @@ export const CandidateDetail: React.FC = () => {
   const [isReversalModalOpen, setIsReversalModalOpen] = useState(false);
   const [paymentToReverse, setPaymentToReverse] = useState<Payment | null>(null);
   const [reversalReason, setReversalReason] = useState('');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   // Payment form state
   const [payAmount, setPayAmount] = useState(0);
   const [payMode, setPayMode] = useState<'cash' | 'upi' | 'card' | 'bank_transfer' | 'online'>('upi');
   const [payRemarks, setPayRemarks] = useState('');
   const [payError, setPayError] = useState('');
+  const [reversalError, setReversalError] = useState('');
+  const [pairError, setPairError] = useState('');
 
   // Note form state
   const [newNoteText, setNewNoteText] = useState('');
@@ -198,8 +201,6 @@ export const CandidateDetail: React.FC = () => {
     setCandidate({ ...candidate, status: newStatus });
   };
 
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-
   // Remove Candidate
   const handleDeleteCandidate = () => {
     if (!candidate) return;
@@ -254,6 +255,7 @@ export const CandidateDetail: React.FC = () => {
     e.preventDefault();
     if (!paymentToReverse) return;
     if (!reversalReason.trim()) return;
+    setReversalError('');
 
     try {
       db.reversePayment(paymentToReverse.id, reversalReason.trim(), role);
@@ -262,7 +264,7 @@ export const CandidateDetail: React.FC = () => {
       setPaymentToReverse(null);
       setReversalReason('');
     } catch (err: any) {
-      alert(err?.message || 'Error reversing payment');
+      setReversalError(err?.message || 'Error reversing payment');
     }
   };
 
@@ -652,18 +654,25 @@ export const CandidateDetail: React.FC = () => {
                     {isAdmin &&
                       selectedEnrollment.offer_benefit_type === 'fixed_discount' &&
                       !selectedEnrollment.linked_enrollment_id && (
-                        <div className="pt-1.5 flex items-center gap-2">
-                          <select
-                            defaultValue=""
-                            onChange={(e) => {
-                              if (!e.target.value) return;
-                              try {
-                                db.linkFriendEnrollments(selectedEnrollment.id, e.target.value, role);
-                                loadData();
-                              } catch (err) {
-                                alert(err instanceof Error ? err.message : 'Unable to link enrolments');
-                              }
-                            }}
+                        <div className="pt-1.5 space-y-1.5">
+                          {pairError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                              {pairError}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2">
+                            <select
+                              defaultValue=""
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                setPairError('');
+                                try {
+                                  db.linkFriendEnrollments(selectedEnrollment.id, e.target.value, role);
+                                  loadData();
+                                } catch (err) {
+                                  setPairError(err instanceof Error ? err.message : 'Unable to link enrolments');
+                                }
+                              }}
                             className="flex-1 px-2.5 py-1 text-[11px] rounded-lg border border-teal-300 bg-white dark:bg-slate-800"
                           >
                             <option value="">Pair with friend/family enrolment to unlock discount...</option>
@@ -680,7 +689,8 @@ export const CandidateDetail: React.FC = () => {
                                   {c.full_name} ({c.candidate_code})
                                 </option>
                               ))}
-                          </select>
+                            </select>
+                          </div>
                         </div>
                       )}
                   </div>
@@ -957,7 +967,7 @@ export const CandidateDetail: React.FC = () => {
                   <div>
                     <span className="text-slate-400 block">RTO Office</span>
                     <span className="text-slate-700 dark:text-slate-300">
-                      {rec.rto_office || 'Indiranagar RTO'}
+                      {rec.rto_office || 'Ballari RTO'}
                     </span>
                   </div>
 
@@ -1244,12 +1254,20 @@ export const CandidateDetail: React.FC = () => {
       {/* REVERSAL MODAL (ADMIN ONLY) */}
       <Modal
         isOpen={isReversalModalOpen}
-        onClose={() => setIsReversalModalOpen(false)}
+        onClose={() => {
+          setIsReversalModalOpen(false);
+          setReversalError('');
+        }}
         title="Payment Reversal Entry (Correction)"
         maxWidth="md"
       >
         {paymentToReverse && (
           <form onSubmit={handleReversePayment} className="space-y-4">
+            {reversalError && (
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold rounded-xl">
+                {reversalError}
+              </div>
+            )}
             <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl">
               <strong>Audit Safety:</strong> Payments are never deleted. Creating a reversal will record an opposite (-{formatINR(paymentToReverse.amount)}) entry with your reason, keeping both in the audit log.
             </div>

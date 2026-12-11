@@ -17,6 +17,7 @@ import {
   Globe,
   MessageSquare,
   RefreshCw,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { BrandLockup } from '../common/BrandLockup';
@@ -24,9 +25,14 @@ import { BrandLockup } from '../common/BrandLockup';
 interface MobileDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenChangePassword?: () => void;
 }
 
-export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) => {
+export const MobileDrawer: React.FC<MobileDrawerProps> = ({
+  isOpen,
+  onClose,
+  onOpenChangePassword,
+}) => {
   const { role, isAdmin, user, logout } = useAuth();
 
   if (!isOpen) return null;
@@ -61,7 +67,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[8px] text-[#071e40] hover:bg-[#d0e1f8]"
+            className="p-1.5 rounded-[8px] text-[#071e40] dark:text-slate-200 hover:bg-[#d0e1f8] dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
           </button>
@@ -79,34 +85,47 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2.5 rounded-[8px] font-medium text-[13px] transition-all ${
                     isActive
-                      ? 'bg-[#b7cef2] text-[#071e40] font-semibold'
-                      : 'text-[#071e40] hover:bg-[#d0e1f8]'
+                      ? 'bg-[#b7cef2] dark:bg-slate-800 text-[#071e40] dark:text-white font-semibold'
+                      : 'text-[#071e40] dark:text-slate-300 hover:bg-[#d0e1f8] dark:hover:bg-slate-800'
                   }`
                 }
               >
-                <Icon className="w-4 h-4 text-[#042d65]" />
+                <Icon className="w-4 h-4 text-[#042d65] dark:text-teal-300" />
                 <span>{item.label}</span>
               </NavLink>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#c6daf6] space-y-3">
-          <div className="bg-white border border-[#d5e1f0] rounded-[12px] p-3">
-            <p className="text-[13px] font-semibold text-[#071e40] truncate">
+        <div className="p-4 border-t border-[#c6daf6] dark:border-slate-800 space-y-3">
+          <div className="bg-white dark:bg-slate-800 border border-[#d5e1f0] dark:border-slate-700 rounded-[12px] p-3">
+            <p className="text-[13px] font-semibold text-[#071e40] dark:text-white truncate">
               {user?.name || user?.email || 'Kavya Rao'}
             </p>
-            <p className="text-[11px] text-[#435878] truncate">
+            <p className="text-[11px] text-[#435878] dark:text-slate-400 truncate">
               {role === 'admin' ? 'Admin access' : 'Staff access'} · Ballari
             </p>
           </div>
+          {onOpenChangePassword && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenChangePassword();
+              }}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12px] font-semibold text-[#042d65] dark:text-teal-300 bg-white dark:bg-slate-800 hover:bg-[#f4f7fc] dark:hover:bg-slate-700 rounded-[8px] border border-[#d5e1f0] dark:border-slate-700 cursor-pointer"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>Change Password</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
               onClose();
               logout();
             }}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12px] font-semibold text-[#9d3439] bg-white hover:bg-[#fde9e8] rounded-[8px] border border-[#d5e1f0]"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12px] font-semibold text-[#9d3439] bg-white dark:bg-slate-800 hover:bg-[#fde9e8] dark:hover:bg-rose-950/40 rounded-[8px] border border-[#d5e1f0] dark:border-slate-700 cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>

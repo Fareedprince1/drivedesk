@@ -3,19 +3,15 @@ import {
   TrendingDown,
   Plus,
   Search,
-  Filter,
-  Calendar,
   Fuel,
   Wrench,
   Users,
   Building,
   FileText,
   Car,
-  CreditCard,
   Download,
   Trash2,
   Edit2,
-  CheckCircle2,
   PieChart,
 } from 'lucide-react';
 import { db } from '../../lib/storage';
@@ -272,7 +268,7 @@ export const ExpensesPage: React.FC = () => {
       ];
     });
 
-    exportToCSV(`GemDrivingSchool_Expenses_${today}.csv`, headers, rows);
+    exportToCSV(`GymDrivingSchool_Expenses_${today}.csv`, headers, rows);
   };
 
   return (

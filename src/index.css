@@ -1,4 +1,44 @@
-/* DriveDesk & GEM Driving School Design System Tokens */
+/* DriveDesk & Gym Driving School Design System Tokens */
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --color-teal-50: #f4f7fc;
+  --color-teal-100: #dde9f8;
+  --color-teal-200: #b7cef2;
+  --color-teal-300: #6e9be0;
+  --color-teal-400: #2d6bc4;
+  --color-teal-500: #0f4c9c;
+  --color-teal-600: #042d65;
+  --color-teal-700: #032350;
+  --color-teal-800: #071e40;
+  --color-teal-900: #031f47;
+  --color-teal-950: #02142e;
+  --color-brand-50: #f4f7fc;
+  --color-brand-100: #dde9f8;
+  --color-brand-200: #b7cef2;
+  --color-brand-300: #6e9be0;
+  --color-brand-400: #2d6bc4;
+  --color-brand-500: #0f4c9c;
+  --color-brand-600: #042d65;
+  --color-brand-700: #032350;
+  --color-brand-800: #071e40;
+  --color-brand-900: #031f47;
+  --color-brand-950: #02142e;
+  --color-dd-primary: #042d65;
+  --color-dd-ink: #071e40;
+  --color-dd-selected: #b7cef2;
+  --color-dd-muted: #435878;
+  --color-dd-line: #d5e1f0;
+  --color-dd-band: #dde9f8;
+  --color-dd-page: #f4f7fc;
+  --color-dd-alert: #8a4117;
+  --color-dd-alertbg: #fff0db;
+  --color-dd-error: #9d3439;
+  --color-dd-errorbg: #fde9e8;
+}
 
 :root {
   --primary: #042d65;
@@ -58,6 +98,22 @@ body {
   outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 2px rgba(4, 45, 101, 0.14);
+}
+
+.dark .dd-input {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+.dark .dd-input::placeholder {
+  color: #94a3b8;
+  opacity: 0.85;
+}
+
+.dark .dd-input:focus {
+  border-color: #6e9be0;
+  box-shadow: 0 0 0 2px rgba(110, 155, 224, 0.25);
 }
 
 /* Harmonize DriveDesk portal sub-pages in light mode to Figma royal-navy tokens */
