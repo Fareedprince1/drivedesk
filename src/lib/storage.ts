@@ -920,6 +920,9 @@ const DB_ALLOWED_COLUMNS: Record<string, string[]> = {
     'status', 'featured_on_homepage', 'video_url', 'poster_url',
     'description', 'created_at', 'updated_at'
   ],
+  landing_settings: [
+    'id', 'admin_id', 'config', 'created_at', 'updated_at'
+  ],
 };
 
 function sanitizePayload(
@@ -1401,10 +1404,62 @@ class DriveDeskStorage {
     };
   }
 
+  private getLandingSettingsRowId(adminId?: string | null): string {
+    return adminId ? `landing_${adminId}` : 'landing_default';
+  }
+
+  private extractPublicLandingPatch(config: LandingPageConfig): Record<string, any> {
+    const { courses: _c, offers: _o, videos: _v, ...rest } = config;
+    return rest;
+  }
+
+  private applyCloudLandingSettingsRow(row: any, authoritative: boolean): boolean {
+    if (!row || !row.config || typeof row.config !== 'object') return false;
+    const cloudCfg = row.config as Partial<LandingPageConfig>;
+    const localRaw = this.get<LandingPageConfig | null>(STORAGE_KEYS.LANDING_CONFIG, null);
+    const cloudTs = row.updated_at
+      ? new Date(row.updated_at).getTime()
+      : cloudCfg.updated_at
+        ? new Date(cloudCfg.updated_at).getTime()
+        : 0;
+    const localTs = localRaw?.updated_at ? new Date(localRaw.updated_at).getTime() : 0;
+
+    if (!authoritative && localRaw && localTs > cloudTs) {
+      return false;
+    }
+
+    const merged: LandingPageConfig = {
+      ...DEFAULT_LANDING_CONFIG,
+      ...(localRaw || {}),
+      ...cloudCfg,
+      sections: {
+        ...DEFAULT_LANDING_CONFIG.sections,
+        ...(localRaw?.sections || {}),
+        ...(cloudCfg.sections || {}),
+      },
+      hero: {
+        ...DEFAULT_LANDING_CONFIG.hero,
+        ...(localRaw?.hero || {}),
+        ...(cloudCfg.hero || {}),
+      },
+      updated_at: row.updated_at || cloudCfg.updated_at || new Date().toISOString(),
+    };
+    this.set(STORAGE_KEYS.LANDING_CONFIG, merged);
+    return true;
+  }
+
   saveLandingConfig(config: LandingPageConfig, role: UserRole = 'admin'): LandingPageConfig {
-    this.set(STORAGE_KEYS.LANDING_CONFIG, config);
-    if (config.offers && Array.isArray(config.offers)) {
-      this.saveOffers(config.offers, role, false);
+    if (role !== 'admin') {
+      throw new Error('Only Admin can update website settings.');
+    }
+    const now = new Date().toISOString();
+    const stampedConfig: LandingPageConfig = {
+      ...config,
+      updated_at: now,
+    };
+    this.set(STORAGE_KEYS.LANDING_CONFIG, stampedConfig);
+    if (stampedConfig.offers && Array.isArray(stampedConfig.offers)) {
+      this.saveOffers(stampedConfig.offers, role, false);
     }
     this.logActivity(
       'UPDATE',
@@ -1412,25 +1467,35 @@ class DriveDeskStorage {
       'landing_config',
       'Updated landing page CMS configuration and section visibility',
       undefined,
-      config,
+      stampedConfig,
       role
     );
 
     const currentSettings = this.getSettings();
     const updatedSettings = {
       ...currentSettings,
-      school_name: config.schoolName,
-      phone: config.phone,
-      address: `${config.addressLine1}, ${config.city}`,
+      school_name: stampedConfig.schoolName,
+      phone: stampedConfig.phone,
+      address: `${stampedConfig.addressLine1}, ${stampedConfig.city}`,
     };
     this.set(STORAGE_KEYS.SETTINGS, updatedSettings);
     this.syncToCloud('settings', 'upsert', updatedSettings);
+
+    const targetAdminId = this.activeSchoolAdminId || this.activeUserId;
+    if (supabase && targetAdminId) {
+      this.syncToCloud('landing_settings', 'upsert', {
+        id: this.getLandingSettingsRowId(targetAdminId),
+        admin_id: targetAdminId,
+        config: this.extractPublicLandingPatch(stampedConfig),
+        updated_at: now,
+      });
+    }
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('storage'));
       window.dispatchEvent(new CustomEvent('drivedesk_sync_complete'));
     }
-    return config;
+    return stampedConfig;
   }
 
   // --- VIDEO GALLERY CMS ---
@@ -1854,7 +1919,7 @@ class DriveDeskStorage {
   public async syncPublicCatalogFromCloud(): Promise<void> {
     if (!supabase) return;
     try {
-      const [pkgRes, offerQuery, videoQuery] = await Promise.all([
+      const [pkgRes, offerQuery, videoQuery, landingSettingsQuery] = await Promise.all([
         supabase
           .from('packages')
           .select('*')
@@ -1869,6 +1934,12 @@ class DriveDeskStorage {
           .from('school_videos')
           .select('*')
           .eq('status', 'published')
+          .then((r) => ({ ok: !r?.error, data: r?.data || [] }), () => ({ ok: false, data: [] })),
+        supabase
+          .from('landing_settings')
+          .select('*')
+          .order('updated_at', { ascending: false })
+          .limit(1)
           .then((r) => ({ ok: !r?.error, data: r?.data || [] }), () => ({ ok: false, data: [] })),
       ]);
 
@@ -1968,6 +2039,12 @@ class DriveDeskStorage {
             this.getVideos(false)
           ).sort((a, b) => a.order - b.order);
           this.set(STORAGE_KEYS.VIDEOS, mergedVideos);
+          changed = true;
+        }
+      }
+
+      if (landingSettingsQuery.ok && Array.isArray(landingSettingsQuery.data) && landingSettingsQuery.data.length > 0) {
+        if (this.applyCloudLandingSettingsRow(landingSettingsQuery.data[0], !this.activeUserId)) {
           changed = true;
         }
       }
@@ -2082,7 +2159,7 @@ class DriveDeskStorage {
         }
       };
 
-      const [cands, enrs, pays, apps, vehs, insts, exps, pkgs, sett, notes, rto, enqs, cloudOffers, cloudRenewals, cloudVideos] =
+      const [cands, enrs, pays, apps, vehs, insts, exps, pkgs, sett, notes, rto, enqs, cloudOffers, cloudRenewals, cloudVideos, cloudLandingSettings] =
         await Promise.all([
           queryTable('candidates', true),
           queryTable('enrollments'),
@@ -2099,6 +2176,7 @@ class DriveDeskStorage {
           queryTable('offers'),
           queryTable('renewal_cases'),
           queryTable('school_videos'),
+          queryTable('landing_settings'),
         ]);
 
       // Manage Packages synchronization and initial seed
@@ -2154,6 +2232,10 @@ class DriveDeskStorage {
         this.set(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
       } else {
         this.set(STORAGE_KEYS.SETTINGS, sett);
+      }
+
+      if (Array.isArray(cloudLandingSettings) && cloudLandingSettings.length > 0) {
+        this.applyCloudLandingSettingsRow(cloudLandingSettings[0], false);
       }
 
       // Manage Instructors synchronization and initial seed

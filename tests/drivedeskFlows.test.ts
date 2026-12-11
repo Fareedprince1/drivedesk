@@ -491,6 +491,28 @@ async function runTests() {
   assert.equal(hydratedVideos.find((v) => v.id === 'video-01')?.duration, '0:25');
   assert.equal(hydratedVideos.find((v) => v.id === 'video-02')?.videoUrl, '/videos/custom.mp4');
   console.log('PASS 8: Video gallery defaults & cached video hydration');
+
+  // -------------------------------------------------------------------------
+  // 9. Website Settings (Call/WhatsApp numbers & Role Guard)
+  // -------------------------------------------------------------------------
+  const currentLanding = db.getLandingConfig();
+  assert.throws(
+    () => db.saveLandingConfig({ ...currentLanding, phone: '+91 90000 11111' }, 'staff'),
+    /Only Admin/
+  );
+  const updatedLanding = db.saveLandingConfig(
+    {
+      ...currentLanding,
+      phone: '+91 90000 11111',
+      whatsappNumber: '+919000011111',
+    },
+    'admin'
+  );
+  assert.equal(updatedLanding.phone, '+91 90000 11111');
+  assert.ok(Boolean(updatedLanding.updated_at));
+  assert.equal(db.getLandingConfig().phone, '+91 90000 11111');
+  assert.equal(db.getLandingConfig().whatsappNumber, '+919000011111');
+  console.log('PASS 9: Website CMS phone & WhatsApp settings persistence & Admin role guard');
 }
 
 runTests().catch((err) => {

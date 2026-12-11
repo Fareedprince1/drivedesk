@@ -21,12 +21,17 @@ export const LicenceRenewalPage: React.FC = () => {
 
   useEffect(() => {
     const handleSync = () => setConfig(db.getLandingConfig());
+    const handleFocus = () => {
+      db.syncPublicCatalogFromCloud();
+    };
     window.addEventListener('storage', handleSync);
     window.addEventListener('drivedesk_sync_complete', handleSync);
+    window.addEventListener('focus', handleFocus);
     db.syncPublicCatalogFromCloud();
     return () => {
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('drivedesk_sync_complete', handleSync);
+      window.removeEventListener('focus', handleFocus);
     };
   }, []);
 

@@ -482,5 +482,6 @@ export interface LandingPageConfig {
   videos?: SchoolVideoItem[];
   testimonials: LandingTestimonialConfig[];
   faqs: LandingFAQConfig[];
+  updated_at?: string;
 }
 

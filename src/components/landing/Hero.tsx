@@ -72,11 +72,11 @@ export const Hero: React.FC<HeroProps> = ({ onExploreClick, config }) => {
 
             {/* Right Image */}
             <div className="lg:col-span-6">
-              <div className="relative rounded-[20px] overflow-hidden border border-[#d5e1f0] bg-[#dde9f8] aspect-[600/438]">
+              <div className="relative rounded-[20px] overflow-hidden border border-[#d5e1f0] bg-[#dde9f8] aspect-[16/9]">
                 <img
-                  src="/images/hero-training-car.webp"
+                  src="/images/hero-training-car.webp?v=2"
                   alt="Learner and instructor inside Gym Driving School training car"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-center"
                   loading="eager"
                 />
               </div>

@@ -14,6 +14,7 @@ import { FAQAccordion } from '../components/landing/FAQAccordion';
 import { ContactSection } from '../components/landing/ContactSection';
 import { Footer } from '../components/landing/Footer';
 import { db } from '../lib/storage';
+import { supabase } from '../lib/supabase';
 import type { EnquiryServiceType, LandingOfferConfig, LandingPageConfig } from '../types';
 
 export const LandingPage: React.FC = () => {
@@ -64,12 +65,37 @@ export const LandingPage: React.FC = () => {
     window.addEventListener('storage', handleUpdate);
     window.addEventListener('drivedesk_sync_complete', handleUpdate);
 
-    // Fetch public catalog (published offers & active packages) safely without private records
+    // Fetch public catalog (published offers, packages, videos & CMS settings) safely without private records
     db.syncPublicCatalogFromCloud();
+
+    const handleFocus = () => {
+      db.syncPublicCatalogFromCloud();
+    };
+    window.addEventListener('focus', handleFocus);
+
+    const channel = supabase
+      ?.channel('public_landing_sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'landing_settings' }, () => {
+        db.syncPublicCatalogFromCloud();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'packages' }, () => {
+        db.syncPublicCatalogFromCloud();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'offers' }, () => {
+        db.syncPublicCatalogFromCloud();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'school_videos' }, () => {
+        db.syncPublicCatalogFromCloud();
+      })
+      .subscribe();
 
     return () => {
       window.removeEventListener('storage', handleUpdate);
       window.removeEventListener('drivedesk_sync_complete', handleUpdate);
+      window.removeEventListener('focus', handleFocus);
+      if (channel && supabase) {
+        supabase.removeChannel(channel);
+      }
     };
   }, []);
 

@@ -142,6 +142,7 @@ To run your own Supabase backend:
    - [`supabase/migration_school_videos_storage.sql`](./supabase/migration_school_videos_storage.sql) (`school-videos` Storage bucket & `school_videos` catalog)
    - [`supabase/migration_security_hardening.sql`](./supabase/migration_security_hardening.sql) (Strict tenant RLS isolation, single-Admin signup lock & storage write lock)
    - [`supabase/migration_dedupe_packages.sql`](./supabase/migration_dedupe_packages.sql) (Package deduplication & unique tenant name constraint)
+   - [`supabase/migration_landing_settings.sql`](./supabase/migration_landing_settings.sql) (`landing_settings` table for multi-device Website CMS & phone number sync)
    - [`supabase/production_cleanup_and_deploy_ready.sql`](./supabase/production_cleanup_and_deploy_ready.sql) (Clean orphaned test-tenant rows, scope public catalog reads, and run deploy-readiness audit)
 5. Wait until your initial Admin account is created in Supabase Auth before provisioning Staff logins (only the first registered account receives `admin`; subsequent signups receive `staff`).
 

@@ -225,8 +225,9 @@ export const SettingsPage: React.FC = () => {
 
   const handleSaveLandingConfig = (e: React.FormEvent) => {
     e.preventDefault();
-    db.saveLandingConfig(landingConfig);
-    setSaveMessage('Landing page configuration updated! Changes are live on the public website.');
+    const saved = db.saveLandingConfig(landingConfig, role);
+    setLandingConfig(saved);
+    setSaveMessage('Landing page configuration updated and synced to the public website.');
     setTimeout(() => setSaveMessage(''), 3500);
   };
 
@@ -238,8 +239,8 @@ export const SettingsPage: React.FC = () => {
         [sectionKey]: !landingConfig.sections[sectionKey],
       },
     };
-    setLandingConfig(updated);
-    db.saveLandingConfig(updated);
+    const saved = db.saveLandingConfig(updated, role);
+    setLandingConfig(saved);
     setSaveMessage(`Section "${sectionKey}" toggled ${updated.sections[sectionKey] ? 'ON (Visible)' : 'OFF (Hidden)'}.`);
     setTimeout(() => setSaveMessage(''), 2500);
   };
@@ -250,8 +251,8 @@ export const SettingsPage: React.FC = () => {
       message: 'Reset all landing page sections, copy, offers, and contact info to default?',
       confirmLabel: 'Reset to Default',
       onConfirm: () => {
-        setLandingConfig(DEFAULT_LANDING_CONFIG);
-        db.saveLandingConfig(DEFAULT_LANDING_CONFIG);
+        const saved = db.saveLandingConfig(DEFAULT_LANDING_CONFIG, role);
+        setLandingConfig(saved);
         db.saveOffers(DEFAULT_OFFERS, role);
         setOffers(db.getOffers());
         setOfferError('');
@@ -1575,6 +1576,9 @@ export const SettingsPage: React.FC = () => {
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 3. Academy Details & Contact Info (Landing Page & Footer)
               </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Updates the public website Call buttons, WhatsApp links, and contact details across all devices.
+              </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

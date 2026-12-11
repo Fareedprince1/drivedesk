@@ -20,6 +20,41 @@
 
 DROP FUNCTION IF EXISTS public.get_primary_school_admin_id() CASCADE;
 
+-- Ensure public.landing_settings table exists for multi-device Landing CMS & phone sync
+CREATE TABLE IF NOT EXISTS public.landing_settings (
+    id TEXT PRIMARY KEY,
+    admin_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    config JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_landing_settings_admin_unique
+    ON public.landing_settings (admin_id)
+    WHERE admin_id IS NOT NULL;
+
+ALTER TABLE public.landing_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "School tenant read landing_settings" ON public.landing_settings;
+CREATE POLICY "School tenant read landing_settings" ON public.landing_settings
+    FOR SELECT TO authenticated
+    USING (
+        admin_id = public.get_school_admin_id()
+        OR admin_id = auth.uid()
+    );
+
+DROP POLICY IF EXISTS "Admin manage landing_settings" ON public.landing_settings;
+CREATE POLICY "Admin manage landing_settings" ON public.landing_settings
+    FOR ALL TO authenticated
+    USING (
+        public.is_school_admin()
+        AND admin_id = auth.uid()
+    )
+    WITH CHECK (
+        public.is_school_admin()
+        AND admin_id = auth.uid()
+    );
+
 DO $$
 DECLARE
     primary_admin_id UUID;
@@ -91,10 +126,11 @@ BEGIN
     DELETE FROM public.vehicles WHERE admin_id IS DISTINCT FROM primary_admin_id;
     DELETE FROM public.holidays WHERE admin_id IS DISTINCT FROM primary_admin_id;
 
-    -- Purge test-tenant packages, videos, and settings
+    -- Purge test-tenant packages, videos, settings, and landing_settings
     DELETE FROM public.packages WHERE admin_id IS DISTINCT FROM primary_admin_id;
     DELETE FROM public.school_videos WHERE admin_id IS DISTINCT FROM primary_admin_id;
     DELETE FROM public.settings WHERE admin_id IS DISTINCT FROM primary_admin_id;
+    DELETE FROM public.landing_settings WHERE admin_id IS DISTINCT FROM primary_admin_id;
 
     -- Clean up non-primary offers
     IF EXISTS (SELECT 1 FROM public.offers WHERE admin_id = primary_admin_id) THEN
@@ -174,6 +210,22 @@ BEGIN
         'CREATE POLICY "Public read published school_videos" ON public.school_videos FOR SELECT TO anon USING (status = ''published'' AND admin_id = %L::uuid)',
         primary_admin_id
     );
+
+    EXECUTE 'DROP POLICY IF EXISTS "Public read landing_settings" ON public.landing_settings';
+    EXECUTE format(
+        'CREATE POLICY "Public read landing_settings" ON public.landing_settings FOR SELECT TO anon USING (admin_id = %L::uuid)',
+        primary_admin_id
+    );
+END $$;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+        BEGIN
+            ALTER PUBLICATION supabase_realtime ADD TABLE public.landing_settings;
+        EXCEPTION WHEN duplicate_object THEN NULL;
+        END;
+    END IF;
 END $$;
 
 -- Ensure package uniqueness per tenant name stays enforced
@@ -207,6 +259,7 @@ DELETE FROM public.activity_log;
 SELECT 'packages' AS table_name, COUNT(*) AS row_count FROM public.packages
 UNION ALL SELECT 'offers', COUNT(*) FROM public.offers
 UNION ALL SELECT 'school_videos', COUNT(*) FROM public.school_videos
+UNION ALL SELECT 'landing_settings', COUNT(*) FROM public.landing_settings
 UNION ALL SELECT 'settings', COUNT(*) FROM public.settings
 UNION ALL SELECT 'instructors', COUNT(*) FROM public.instructors
 UNION ALL SELECT 'vehicles', COUNT(*) FROM public.vehicles
