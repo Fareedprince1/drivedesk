@@ -18,28 +18,26 @@
 --   6. Prints a post-cleanup audit summary of table counts & auth users.
 -- =====================================================================
 
--- 1. Helper returning the canonical primary school Admin UUID
-CREATE OR REPLACE FUNCTION public.get_primary_school_admin_id()
-RETURNS UUID AS $$
-    SELECT COALESCE(
-        (SELECT admin_id FROM public.school_videos WHERE admin_id IS NOT NULL ORDER BY updated_at DESC NULLS LAST LIMIT 1),
-        (SELECT user_id FROM public.user_roles WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1)
-    );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+-- 1. Purge test-tenant rows, dedupe legacy packages, clean orphan roles,
+--    and lock anonymous public catalog reads to the primary Admin UUID.
+DROP FUNCTION IF EXISTS public.get_primary_school_admin_id() CASCADE;
 
--- 2. Purge test-tenant rows, dedupe legacy packages, and clean orphan roles
 DO $$
 DECLARE
     primary_admin_id UUID;
     legacy_basic_id UUID := 'e507a7af-314c-4aff-afd1-ca0b37f72973'::uuid;
     canonical_basic_id UUID := '10000000-0000-4000-8000-000000000001'::uuid;
 BEGIN
-    primary_admin_id := public.get_primary_school_admin_id();
+    SELECT COALESCE(
+        (SELECT user_id FROM public.user_roles WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1),
+        (SELECT admin_id FROM public.school_videos WHERE admin_id IS NOT NULL ORDER BY updated_at DESC NULLS LAST LIMIT 1)
+    ) INTO primary_admin_id;
 
     IF primary_admin_id IS NULL THEN
-        RAISE NOTICE 'No primary school admin found; skipping tenant cleanup.';
-        RETURN;
+        RAISE EXCEPTION 'No primary school admin found in user_roles or school_videos; aborting cleanup.';
     END IF;
+
+    RAISE NOTICE 'Cleaning database for primary school admin: %', primary_admin_id;
 
     -- A. Remove orphaned operational data belonging to non-primary test tenants (FK-safe order)
     DELETE FROM public.payments WHERE admin_id IS DISTINCT FROM primary_admin_id;
@@ -94,36 +92,31 @@ BEGIN
     UPDATE public.user_roles
     SET school_admin_id = primary_admin_id
     WHERE user_id = primary_admin_id;
+
+    -- D. Lock anonymous public reads strictly to the primary school Admin UUID literal
+    -- (avoids cross-table RLS lookup issues under PostgREST anon role)
+    EXECUTE 'DROP POLICY IF EXISTS "Public read active packages" ON public.packages';
+    EXECUTE format(
+        'CREATE POLICY "Public read active packages" ON public.packages FOR SELECT TO anon USING (is_active = true AND admin_id = %L::uuid)',
+        primary_admin_id
+    );
+
+    EXECUTE 'DROP POLICY IF EXISTS "Public read published offers" ON public.offers';
+    EXECUTE format(
+        'CREATE POLICY "Public read published offers" ON public.offers FOR SELECT TO anon USING (status = ''published'' AND admin_id = %L::uuid)',
+        primary_admin_id
+    );
+
+    EXECUTE 'DROP POLICY IF EXISTS "Public read published school_videos" ON public.school_videos';
+    EXECUTE format(
+        'CREATE POLICY "Public read published school_videos" ON public.school_videos FOR SELECT TO anon USING (status = ''published'' AND admin_id = %L::uuid)',
+        primary_admin_id
+    );
 END $$;
 
 -- Ensure package uniqueness per tenant name stays enforced
 CREATE UNIQUE INDEX IF NOT EXISTS idx_packages_tenant_name_unique
     ON public.packages (COALESCE(admin_id, '00000000-0000-0000-0000-000000000000'::uuid), LOWER(TRIM(name)));
-
--- 3. Lock anonymous public reads strictly to the primary school tenant
-DROP POLICY IF EXISTS "Public read active packages" ON public.packages;
-CREATE POLICY "Public read active packages" ON public.packages
-    FOR SELECT TO anon
-    USING (
-        is_active = true
-        AND admin_id = public.get_primary_school_admin_id()
-    );
-
-DROP POLICY IF EXISTS "Public read published offers" ON public.offers;
-CREATE POLICY "Public read published offers" ON public.offers
-    FOR SELECT TO anon
-    USING (
-        status = 'published'
-        AND admin_id = public.get_primary_school_admin_id()
-    );
-
-DROP POLICY IF EXISTS "Public read published school_videos" ON public.school_videos;
-CREATE POLICY "Public read published school_videos" ON public.school_videos
-    FOR SELECT TO anon
-    USING (
-        status = 'published'
-        AND admin_id = public.get_primary_school_admin_id()
-    );
 
 -- =====================================================================
 -- 4. OPTIONAL PRE-LAUNCH WIPE OF PRIMARY SCHOOL TEST DATA
